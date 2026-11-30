@@ -1746,6 +1746,11 @@ def relatorio_eace_mip_sincronizar_todas_view(request):
             f" {resultado['escolas_puladas_ja_preenchidas']} INEP(s) que já tinham dado no Lado 3 "
             "foram mantidos sem alteração."
         )
+    if resultado["escolas_protegidas_mip_concluido"]:
+        mensagem += (
+            f" {resultado['escolas_protegidas_mip_concluido']} INEP(s) com o MIP em \"Processo Concluído\" "
+            "não tiveram o Lado 3 alterado."
+        )
     messages.success(request, mensagem)
     return redirect("relatorio_eace_mip")
 

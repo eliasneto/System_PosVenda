@@ -1,0 +1,259 @@
+<!doctype html>
+{# Relatório de equipamentos por INEP (FEAT-058): rota aberta, sem login, pedido do usuário (2026-11-30). #}
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipamentos por INEP</title>
+<style>
+:root{
+  --bg:#f6f7f9;--surface:#fff;--surface-2:#f1f3f6;--text:#16181d;--muted:#5d6472;--border:#e2e5ea;
+  --accent:#1f5fbf;--accent-soft:#e7effb;--warn:#a35a00;--warn-soft:#fff3e0;--ok:#1d7a46;--ok-soft:#e5f5ec;
+  --l1:#6b4fbb;--l2:#1f5fbf;--l3:#0f7d76;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111317;--surface:#1a1d23;--surface-2:#22262d;--text:#e8eaee;--muted:#9aa1ad;--border:#2e333b;
+  --accent:#7aa7f0;--accent-soft:#1d2a40;--warn:#f0b35c;--warn-soft:#3a2a12;--ok:#6cd39a;--ok-soft:#163223;
+  --l1:#a993f0;--l2:#7aa7f0;--l3:#5fd0c6;
+}}
+:root[data-theme="dark"]{
+  --bg:#111317;--surface:#1a1d23;--surface-2:#22262d;--text:#e8eaee;--muted:#9aa1ad;--border:#2e333b;
+  --accent:#7aa7f0;--accent-soft:#1d2a40;--warn:#f0b35c;--warn-soft:#3a2a12;--ok:#6cd39a;--ok-soft:#163223;
+  --l1:#a993f0;--l2:#7aa7f0;--l3:#5fd0c6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.kpi .lbl{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{font-size:24px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .det{color:var(--muted);font-size:12px;margin-top:2px}
+.kpi.l1{border-top:3px solid var(--l1)}.kpi.l2{border-top:3px solid var(--l2)}.kpi.l3{border-top:3px solid var(--l3)}
+.kpi.warn{border-top:3px solid var(--warn)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.panel h2{font-size:14px;margin:0 0 10px}
+.status-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-2)}
+.status-bar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px}
+.legend button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:2px 6px;border-radius:6px}
+.legend button:hover,.legend button.on{background:var(--surface-2)}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filters input[type=search],.filters select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.filters input[type=search]{flex:1 1 260px;min-width:0}
+.filters label{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;cursor:pointer}
+.btn{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.count{color:var(--muted);font-size:13px;margin:10px 0}
+.table-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left}
+th{position:sticky;top:0;background:var(--surface-2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+th.l1{color:var(--l1)}th.l2{color:var(--l2)}th.l3{color:var(--l3)}
+tr.div td{background:var(--warn-soft)}
+.inep{font-weight:600;font-variant-numeric:tabular-nums}
+.esc{font-size:13px}.loc{color:var(--muted);font-size:12px}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;white-space:nowrap;background:var(--surface-2)}
+.items{margin:0;padding:0;list-style:none;font-size:13px}
+.items li{margin-bottom:2px}
+.items .q{color:var(--muted);font-variant-numeric:tabular-nums}
+.items .v{color:var(--muted);font-size:12px}
+.tot{margin-top:4px;font-weight:600;font-variant-numeric:tabular-nums;font-size:13px}
+.ref{font-size:11px;color:var(--muted)}
+.empty{color:var(--muted);font-size:13px;font-style:italic}
+.flag{display:inline-block;margin-top:6px;font-size:11px;color:var(--warn);font-weight:600}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.note{color:var(--muted);font-size:12px;margin-top:20px}
+@media print{.filters,.pager,#theme,.btn{display:none!important}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Equipamentos por INEP</h1>
+      <div class="sub">Lado 1 (definido no início do projeto) × Lado 2 (instalado) · só MIP concluído · atualizado em {{ gerado_em|date:"d/m/Y H:i" }}</div>
+    </div>
+    <button class="btn" id="theme" type="button">Alternar tema</button>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <h2>Status do RI</h2>
+    <div class="status-bar" id="statusBar"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="panel">
+    <div class="filters">
+      <input type="search" id="q" placeholder="Buscar INEP, escola ou município">
+      <select id="uf"><option value="">Todas as UFs</option></select>
+      <select id="mun"><option value="">Todos os municípios</option></select>
+      <select id="lote"><option value="">Todos os lotes</option></select>
+      <select id="st"><option value="">Todos os status</option></select>
+      <label><input type="checkbox" id="soDiv"> Só kit diferente (Lado 1 × Lado 2)</label>
+      <button class="btn" id="limpar" type="button">Limpar filtros</button>
+      <button class="btn primary" id="csv" type="button">Exportar CSV</button>
+    </div>
+  </section>
+
+  <div class="count" id="count"></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>INEP / Escola</th><th>Lote</th><th>Status do RI</th>
+        <th class="l1">Lado 1 — Definido</th><th class="l2">Lado 2 — Instalado</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="pager" id="pager"></div>
+
+  <p class="note">Valores = quantidade × valor de serviço do catálogo de kits (os mesmos da tela do MIP). Item fora do catálogo não recebe valor
+  e o total aparece como “incompleto”. “Kit diferente” compara o kit do Lado 1 com o kit do Lado 2 (só INEPs que já têm Lado 2).
+  Lado 1 marcado “referência” = ainda não lançado no RI; vem do kit declarado da escola.</p>
+</div>
+
+{{ dados|json_script:"dados" }}
+<script>
+const DATA = JSON.parse(document.getElementById('dados').textContent);
+const PAGE = 50;
+const brl = n => n == null ? '—' : Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const statusOf = e => e.status ? e.status.descricao : 'Sem RI';
+const kitOf = (e, lado) => { const it = e[lado].itens.find(i => lado === 'lado2' ? i.eh_kit : true); return it ? it.descricao : null; };
+DATA.forEach(e => {
+  e._status = statusOf(e);
+  e._div = e.lado2.itens.length > 0 && kitOf(e,'lado1') !== kitOf(e,'lado2');
+  e._busca = (e.inep + ' ' + e.escola + ' ' + e.municipio).toLocaleLowerCase('pt-BR');
+});
+
+const PALETTE = ['#1d7a46','#1f5fbf','#a35a00','#6b4fbb','#b3261e','#0f7d76','#7a7f87'];
+const statusCount = {};
+DATA.forEach(e => statusCount[e._status] = (statusCount[e._status] || 0) + 1);
+const statuses = Object.entries(statusCount).sort((a,b) => b[1]-a[1]);
+const color = Object.fromEntries(statuses.map(([s],i) => [s, s === 'Sem RI' ? '#9aa1ad' : PALETTE[i % PALETTE.length]]));
+
+function kpis(){
+  const sum = l => DATA.reduce((t,e) => t + (e[l].valor_total ? Number(e[l].valor_total) : 0), 0);
+  const com = l => DATA.filter(e => e[l].itens.length).length;
+  const div = DATA.filter(e => e._div).length;
+  const inst = com('lado2');
+  document.getElementById('kpis').innerHTML = [
+    ['', 'INEPs', DATA.length.toLocaleString('pt-BR'), (n => n === 1 ? `todos em ${statuses[0][0]}` : `${n} status diferentes`)(Object.keys(statusCount).length)],
+    ['l1', 'Lado 1 — Definido', brl(sum('lado1')), `${com('lado1').toLocaleString('pt-BR')} INEPs`],
+    ['l2', 'Lado 2 — Instalado', brl(sum('lado2')), `${inst.toLocaleString('pt-BR')} INEPs com instalação`],
+    ['warn', 'Kit diferente (L1 × L2)', div.toLocaleString('pt-BR'), inst ? `${(div/inst*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}% dos instalados` : ''],
+  ].map(([c,l,v,d]) => `<div class="kpi ${c}"><div class="lbl">${l}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join('');
+}
+
+function statusPanel(){
+  const total = DATA.length;
+  document.getElementById('statusBar').innerHTML = statuses.map(([s,n]) =>
+    `<span title="${esc(s)}: ${n}" style="width:${n/total*100}%;background:${color[s]}"></span>`).join('');
+  document.getElementById('legend').innerHTML = statuses.map(([s,n]) =>
+    `<button type="button" data-s="${esc(s)}"><i style="background:${color[s]}"></i>${esc(s)} <b>${n.toLocaleString('pt-BR')}</b></button>`).join('');
+  document.querySelectorAll('#legend button').forEach(b => b.onclick = () => {
+    const sel = document.getElementById('st'); sel.value = sel.value === b.dataset.s ? '' : b.dataset.s; page = 1; render();
+  });
+  const st = document.getElementById('st');
+  statuses.forEach(([s]) => st.add(new Option(s, s)));
+  if (statuses.length < 2) st.hidden = true;  // um status só: o filtro não tem o que escolher
+  const uf = document.getElementById('uf');
+  const porUf = contar(DATA, e => e.uf);
+  Object.keys(porUf).filter(Boolean).sort().forEach(u => uf.add(new Option(`${u} (${porUf[u]})`, u)));
+  const lote = document.getElementById('lote');
+  const porLote = contar(DATA, e => e.lote == null ? '' : String(e.lote));
+  Object.keys(porLote).filter(Boolean).sort((a,b) => a - b).forEach(l => lote.add(new Option(`Lote ${l} (${porLote[l]})`, l)));
+  if (porLote['']) lote.add(new Option(`Sem lote (${porLote['']})`, '-'));
+  preencherMunicipios();
+}
+
+function side(s, lado){
+  if (!s.itens.length) return '<span class="empty">Nenhum item</span>';
+  const li = s.itens.map(i => `<li>${esc(i.descricao)} <span class="q">× ${i.quantidade}</span>
+    <span class="v">${i.valor_servico == null ? 'sem valor no catálogo' : brl(i.valor_servico)}</span>
+    ${i.referencia ? '<span class="ref">(referência)</span>' : ''}</li>`).join('');
+  return `<ul class="items">${li}</ul><div class="tot">${brl(s.valor_total)}${s.valor_total_incompleto ? ' <span class="ref">incompleto</span>' : ''}</div>`;
+}
+
+function contar(lista, chave){ const c = {}; lista.forEach(e => { const k = chave(e) ?? ''; c[k] = (c[k] || 0) + 1; }); return c; }
+const munKey = e => `${e.uf}|${e.municipio}`;
+function preencherMunicipios(){
+  // Município depende da UF escolhida; sem UF, lista todos com a UF ao lado.
+  const uf = document.getElementById('uf').value, sel = document.getElementById('mun'), atual = sel.value;
+  const base = uf ? DATA.filter(e => e.uf === uf) : DATA;
+  const porMun = contar(base, munKey);
+  sel.length = 1;
+  Object.keys(porMun).filter(k => k.split('|')[1]).sort((a,b) => a.split('|')[1].localeCompare(b.split('|')[1], 'pt-BR'))
+    .forEach(k => { const [u, m] = k.split('|'); sel.add(new Option(`${m}${uf ? '' : ' / ' + u} (${porMun[k]})`, k)); });
+  sel.value = porMun[atual] ? atual : '';
+}
+
+let page = 1, filtered = DATA;
+function applyFilters(){
+  const q = document.getElementById('q').value.trim().toLocaleLowerCase('pt-BR');
+  const uf = document.getElementById('uf').value, st = document.getElementById('st').value;
+  const mun = document.getElementById('mun').value, lote = document.getElementById('lote').value;
+  const div = document.getElementById('soDiv').checked;
+  filtered = DATA.filter(e => (!q || e._busca.includes(q)) && (!uf || e.uf === uf) && (!st || e._status === st)
+    && (!mun || munKey(e) === mun) && (!lote || (lote === '-' ? e.lote == null : String(e.lote) === lote))
+    && (!div || e._div));
+  document.querySelectorAll('#legend button').forEach(b => b.classList.toggle('on', b.dataset.s === st));
+}
+
+function render(){
+  applyFilters();
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  page = Math.min(page, pages);
+  const slice = filtered.slice((page-1)*PAGE, page*PAGE);
+  document.getElementById('count').textContent =
+    `${filtered.length.toLocaleString('pt-BR')} INEPs · Lado 2 no filtro: ${brl(filtered.reduce((t,e)=>t+(e.lado2.valor_total?Number(e.lado2.valor_total):0),0))}`;
+  document.getElementById('rows').innerHTML = slice.map(e => `<tr class="${e._div ? 'div' : ''}">
+    <td><div class="inep">${esc(e.inep)}</div><div class="esc">${esc(e.escola)}</div><div class="loc">${esc(e.municipio)}${e.uf ? ' / ' + esc(e.uf) : ''}</div>
+      ${e._div ? '<span class="flag">Kit diferente do definido</span>' : ''}</td>
+    <td>${e.lote ?? '—'}</td>
+    <td><span class="chip" style="border-left:3px solid ${color[e._status]}">${esc(e._status)}</span></td>
+    <td>${side(e.lado1)}</td><td>${side(e.lado2)}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="empty">Nenhum INEP com esses filtros.</td></tr>';
+  document.getElementById('pager').innerHTML = pages > 1 ? `
+    <button class="btn" ${page===1?'disabled':''} data-p="${page-1}">Anterior</button>
+    <span class="sub">Página ${page} de ${pages}</span>
+    <button class="btn" ${page===pages?'disabled':''} data-p="${page+1}">Próxima</button>` : '';
+  document.querySelectorAll('#pager button').forEach(b => b.onclick = () => { page = +b.dataset.p; render(); window.scrollTo({top: document.querySelector('.table-wrap').offsetTop - 20}); });
+}
+
+function csv(){
+  const fmt = s => s.itens.map(i => `${i.descricao} x${i.quantidade}`).join(' | ');
+  const num = v => v == null ? '' : String(v).replace('.', ',');
+  const head = ['INEP','Escola','UF','Município','Lote','Status do RI','Lado 1 itens','Lado 1 total','Lado 2 itens','Lado 2 total','Kit diferente L1xL2'];
+  const lines = filtered.map(e => [e.inep,e.escola,e.uf,e.municipio,e.lote ?? '',e._status,fmt(e.lado1),num(e.lado1.valor_total),
+    fmt(e.lado2),num(e.lado2.valor_total),e._div ? 'Sim' : 'Não']);
+  const text = [head, ...lines].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + text], {type:'text/csv;charset=utf-8'}));
+  a.download = 'equipamentos_por_inep.csv'; a.click();
+}
+
+['q','st','mun','lote','soDiv'].forEach(id => document.getElementById(id).addEventListener('input', () => { page = 1; render(); }));
+document.getElementById('uf').addEventListener('input', () => { preencherMunicipios(); page = 1; render(); });
+document.getElementById('limpar').onclick = () => {
+  ['q','uf','st','mun','lote'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('soDiv').checked = false;
+  preencherMunicipios(); page = 1; render();
+};
+document.getElementById('csv').onclick = csv;
+document.getElementById('theme').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+kpis(); statusPanel(); render();
+</script>
+</body>
+</html>

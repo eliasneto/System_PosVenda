@@ -2822,6 +2822,31 @@ class RelatorioEaceMipSincronizarTodasViewTests(TestCase):
         self.assertEqual(item.cidade, "Atibaia")
         self.assertEqual(item.data_emissao_acs, datetime.date(2026, 8, 19))
 
+    def test_mip_concluido_nunca_tem_o_lado3_alterado(self):
+        """Pedido do usuário (2026-11-30), bug real de 10/11/2026: INEP com o
+        MIP em "Processo Concluído" que vem na planilha com linha fora do
+        catálogo perdia o Lado 3 inteiro — agora o Lado 3 dele fica intacto
+        (mesmo com "Sobrepor"), mas a bolinha de presença continua."""
+        self.escola.status_mip = Escola.FATURAMENTO_CONCLUIDO
+        self.escola.save(update_fields=["status_mip"])
+        Ri.objects.create(escola=self.escola, status=Ri.FATURAMENTO_RI_CONCLUIDO)
+        EscolaItemRelatorioEaceMip.objects.create(
+            escola=self.escola, descricao_item="Kit Cobertura Wi-Fi - 2 Access Points", quantidade=1,
+            valor_servico="300.00", eh_kit=True,
+        )
+        self._ativar_planilha([
+            ("53004230", "19001", "Produto fora do catálogo - MEGA - SE", 1, "10.00", "19/08/2026", "SP", "Atibaia"),
+        ])
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("relatorio_eace_mip_sincronizar_todas"), {"sobrepor": "1"}, follow=True)
+        self.assertContains(resp, "1 INEP(s) com o MIP em &quot;Processo Concluído&quot; não tiveram o Lado 3 alterado")
+        self.assertEqual(
+            list(EscolaItemRelatorioEaceMip.objects.filter(escola=self.escola).values_list("descricao_item", flat=True)),
+            ["Kit Cobertura Wi-Fi - 2 Access Points"],
+        )
+        self.escola.refresh_from_db()
+        self.assertTrue(self.escola.encontrado_relatorio_eace_mip)
+
     def test_sincroniza_cria_item_produto_avulso(self):
         self._ativar_planilha([
             ("53004230", "19001", "Rack de parede - Equip - MEGA - SE", 3, "10.00", "19/08/2026", "SP", "Atibaia"),

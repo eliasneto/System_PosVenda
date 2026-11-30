@@ -4319,9 +4319,64 @@ registrar a integração em `architecture.md`.
 
 ---
 
+### FEAT-058 — API de equipamentos por INEP (Lado 1, Lado 2 e status do RI)
+
+**Descrição:** API só de leitura com, por INEP: escola, UF, município,
+lote, status do RI atual e os itens de cada lado do MIP — Lado 1 (Kit
+declarado EACE, o definido no início do projeto) e Lado 2 (IXC, o que
+foi instalado) — com valor de serviço e total de cada lado. Pedido do usuário (2026-11-30), executado pelo
+agente Dev. Decisões do usuário: só o status do RI (não o Status MIP),
+token próprio, filtro por INEP, incluir Lado 3 e valores. Ajuste do
+usuário (2026-11-30, mesmo dia): só INEPs com o MIP concluído e sem o
+Lado 3 (Relatório EACE) na resposta.
+**Tipo:** backend-only
+**Status:** 🔍 Aguardando QA
+**Prioridade:** Média.
+**Critérios de aceite:**
+- `GET /api/equipamentos/ineps/?inep=&page=&page_size=`: lista paginada
+  (padrão 100, máximo 1000, ordem de INEP); `inep` aceita vários
+  separados por vírgula. ✅
+- `GET /api/equipamentos/ineps/<inep>/`: um INEP; 404 se não existe. ✅
+- Só INEPs com `Escola.status_mip` = "Processo Concluído"
+  (`faturamento_concluido`); os demais não aparecem na lista e dão 404
+  no detalhe. Em produção: 1.134 INEPs, todos com o RI em "Faturamento
+  RI Concluído". ✅
+- Lados montados pelas mesmas funções da tela do MIP; Lado 1 sem
+  lançamento cai na referência do kit declarado (RN-010,
+  `referencia: true`); valor fora do catálogo vem `null` e marca o total
+  como incompleto (nunca inventado). ✅
+- `status` = status do RI mais recente; `null` sem RI. ✅
+- Token `Authorization: Bearer` (`EQUIPAMENTOS_API_TOKEN`, separado do
+  financeiro); vazio = API desligada (503); token errado 401; só GET. ✅
+- Sem N+1 (número de consultas fixo por página). ✅
+- Relatório no navegador em `/relatorios/equipamentos/`, **aberto, sem
+  login** (decisão do usuário, 2026-11-30): mesmos dados da API (Lado 1 ×
+  Lado 2, só MIP concluído), filtros de busca, UF, município (dependente
+  da UF), lote e kit diferente, exportação CSV. ✅
+- Documento de acesso `API_Equipamentos.md` (raiz, fora do git porque
+  traz o token). ✅
+**Regras relacionadas:** RN-010, RN-067, RN-076/RN-077 (reuso); RN da
+API a formalizar pelo Orquestrador.
+**Dependências:** FEAT-004, FEAT-044.
+**Tipo de validação:** QA — permissão (token) e conteúdo dos lados.
+**Entrega do Dev:**
+- `apps/escolas/api_equipamentos.py`, rotas em `apps/escolas/urls.py`,
+  `EQUIPAMENTOS_API_TOKEN` em `config/settings.py` e `.env.example`,
+  testes em `apps/escolas/tests_api_equipamentos.py` (14 testes, ok);
+  relatório em `apps/escolas/views_relatorio_equipamentos.py` +
+  `templates/escolas/relatorio_equipamentos.html`, rota isenta de login
+  em `apps/core/middleware.py`.
+- Conferido no banco local: 2.718 INEPs, página de 1000 em 0,67 s.
+  Em produção: definir `EQUIPAMENTOS_API_TOKEN` no `.env`.
+**Pendência atual:** aguardando QA; Orquestrador formalizar a RN e
+registrar a integração em `architecture.md`.
+
+---
+
 ## Histórico de Alterações
 | Data | Alteração |
 |---|---|
+| 2026-11-30 | Sincronização do Relatório EACE (MIP) deixa de criar, alterar ou remover o Lado 3 de INEP com o MIP em "Processo Concluído" (mesmo com "Sobrepor"); presença e Cod Fornecedor continuam sendo gravados. Implementado pelo Dev (`sincronizar_relatorio_eace_mip_de_todas_as_escolas`, teste `test_mip_concluido_nunca_tem_o_lado3_alterado`), `🔍 Aguardando QA`, ainda não implantado. Na produção, o Lado 3 de 18 INEPs do lote 11 (TO), apagado pela sincronização de 10/11/2026, foi restaurado a partir do histórico do RI (36 itens, R$ 278.711,46; backup `backups/pre_restauracao_lado3_20261130_144028.sql.gz`) | Bug real achado pelo usuário no relatório da FEAT-058: 30 INEPs concluídos sem Lado 3; 18 perderam o Lado 3 na sincronização, 12 (8 SP, 4 DF) nunca tiveram e ficam pendentes de uma planilha da EACE. RN pendente de formalização pelo Orquestrador |
 | 2026-10-13 | Upload do Relatório EACE (MIP) passa a aceitar a coluna "Municipio"/"Município" como "CIDADE", implementado pelo Dev, `🔍 Aguardando QA` | Pedido do usuário: a "Base contrato" da MEGA vem com "Municipio" no lugar de "CIDADE" |
 | 2026-10-13 | Grid do MIP recomeça a cada planilha nova do Relatório EACE (MIP), implementado pelo Dev, `🔍 Aguardando QA`: o upload já sincroniza sozinho (com INEP de Lado 3 preenchido, espera a escolha Sobrepor/Só os vazios); na 1ª sincronização de cada planilha, todo INEP retirado pelo X volta ao grid e todo INEP pausado é retomado, com registro no histórico do RI; ressincronizar a mesma planilha não recomeça | Pedido do usuário; decisões dele: sincronizar no upload, todos os retirados voltam, despausar todos. RN ainda não numerada, pendência do Orquestrador formalizar em `business_rules.md` junto com Pausar/Retomar e Retirar da lista |
 | 2026-09-29 | `FEAT-054`, `FEAT-055` e `FEAT-056` criadas, `🔍 Aguardando QA` — RPA EACE do MIP (anexa só o PDF da NF no card do município, RN-108), tela "Projeto > Validação MIP (NF)" (leitura de status do portal, RN-109) e ícone de envio da NF por LOTE em "MIP (LOTE)" (RN-110/RN-111), todos na fila única do RPA EACE (RN-112, `ADR-008` nova, emenda na `ADR-005`); deploy em homologação (`192.168.90.109`, commit `1d75612`) com backup do banco antes, 12 migrations aplicadas, containers `Up` e telas respondendo 200; roteiro de deploy rápido criado (`DEPLOY_RAPIDO.md`, raiz) | Usuário pediu o RPA do MIP (caminho informado passo a passo com o HTML do portal), a tela de validação com botão e rotina automática (desligada até ele liberar), o envio pelo LOTE usando a mesma fila do RI, e o deploy; decisões do usuário: log próprio do MIP (não o do RI), NF comum a todos os INEPs, "documento já enviado" desabilita o ícone, Validação processada pelo worker da fila EACE em vez de container próprio; Orquestrador formaliza trabalho já entregue e testado pelo Dev nesta mesma sessão |

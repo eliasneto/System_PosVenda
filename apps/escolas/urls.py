@@ -1,6 +1,9 @@
 from django.urls import path
 
-from . import api_financeiro, views, views_bdo, views_rpa_mip_lote, views_validacao_nf_mip
+from . import (
+    api_equipamentos, api_financeiro, views, views_bdo, views_relatorio_equipamentos, views_rpa_mip_lote,
+    views_validacao_nf_mip,
+)
 
 urlpatterns = [
     # API do Módulo Financeiro (Entrada > IXC): planilhas de faturamento de implantação dos LOTEs (token Bearer)
@@ -9,6 +12,13 @@ urlpatterns = [
          name="api_financeiro_mip_lote_notas_fiscais"),
     path("api/financeiro/mip/lotes/<int:pk>/planilhas/", api_financeiro.mip_lot_spreadsheets_view,
          name="api_financeiro_mip_lote_planilhas"),
+    # API de equipamentos por INEP (FEAT-058): Lado 1/2/3 e status do RI (token Bearer próprio)
+    path("api/equipamentos/ineps/", api_equipamentos.schools_view, name="api_equipamentos_ineps"),
+    path("api/equipamentos/ineps/<str:inep>/", api_equipamentos.school_detail_view,
+         name="api_equipamentos_inep"),
+    # Relatório de equipamentos por INEP (FEAT-058): aberto, sem login (isento em apps/core/middleware.py)
+    path("relatorios/equipamentos/", views_relatorio_equipamentos.equipment_report_view,
+         name="relatorio_equipamentos"),
     path("mip/", views.mip_inep_view, name="mip_inep"),
     path("mip/retirar-do-grid/", views.mip_retirar_grid_view, name="mip_retirar_grid"),
     path("mip/pausar/", views.mip_pausar_view, name="mip_pausar"),

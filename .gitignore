@@ -69,3 +69,6 @@ doc/_Base contrato_taxa_instalação RI -MEGA - 22-09-2026 NOVA.xlsx
 
 # Credenciais de servidores (nunca versionar)
 Servidor.md
+
+# Acesso a API de equipamentos (FEAT-058): contem o token - nunca versionar.
+API_Equipamentos.md

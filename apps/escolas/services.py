@@ -586,6 +586,7 @@ def escolas_com_lado3_preenchido_no_arquivo_ativo():
         return 0
     return (
         Escola.objects.filter(inep__in=ineps_da_planilha, itens_relatorio_eace_mip__isnull=False)
+        .exclude(status_mip=Escola.FATURAMENTO_CONCLUIDO)  # protegido, nunca sobreposto (ver abaixo)
         .distinct()
         .count()
     )
@@ -630,7 +631,14 @@ def sincronizar_relatorio_eace_mip_de_todas_as_escolas(sobrepor=True, usuario=No
     `encontrado_relatorio_eace_mip`, só é atualizado quando o INEP
     aparece com um valor preenchido: some da planilha numa rodada não
     apaga o código já gravado (mesma filosofia de "nunca apaga dado bom",
-    já usada pelo período de `PlanilhaRelatorioEaceMip.substituir`)."""
+    já usada pelo período de `PlanilhaRelatorioEaceMip.substituir`).
+
+    Pedido do usuário (2026-11-30; RN a formalizar pelo Orquestrador): INEP
+    com o MIP em "Processo Concluído" (`Escola.FATURAMENTO_CONCLUIDO`) já
+    foi faturado — o Lado 3 dele nunca é criado, alterado nem removido por
+    aqui, mesmo com `sobrepor=True` (a bolinha de presença e o Cod
+    Fornecedor continuam sendo gravados). Bug real: a sincronização de
+    10/11/2026 apagou o Lado 3 de 18 INEPs já concluídos."""
     planilha = PlanilhaRelatorioEaceMip.ativa()
     if not planilha:
         raise RelatorioEaceMipSincronizacaoError(
@@ -651,6 +659,7 @@ def sincronizar_relatorio_eace_mip_de_todas_as_escolas(sobrepor=True, usuario=No
     escolas_atualizadas = 0
     escolas_sem_linha = 0
     escolas_puladas_ja_preenchidas = 0
+    escolas_protegidas_mip_concluido = 0
     for escola in Escola.objects.all():
         linhas = linhas_por_inep.get(escola.inep, [])
         encontrado = bool(linhas)
@@ -683,6 +692,9 @@ def sincronizar_relatorio_eace_mip_de_todas_as_escolas(sobrepor=True, usuario=No
         if not linhas:
             escolas_sem_linha += 1
             continue
+        if escola.status_mip == Escola.FATURAMENTO_CONCLUIDO:
+            escolas_protegidas_mip_concluido += 1
+            continue
         mudou, pulado = _sincronizar_relatorio_eace_mip_da_escola(escola, linhas, sobrepor=sobrepor, usuario=usuario)
         if pulado:
             escolas_puladas_ja_preenchidas += 1
@@ -697,6 +709,7 @@ def sincronizar_relatorio_eace_mip_de_todas_as_escolas(sobrepor=True, usuario=No
         "escolas_atualizadas": escolas_atualizadas,
         "escolas_sem_linha": escolas_sem_linha,
         "escolas_puladas_ja_preenchidas": escolas_puladas_ja_preenchidas,
+        "escolas_protegidas_mip_concluido": escolas_protegidas_mip_concluido,
     }
 
 

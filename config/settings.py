@@ -1,5 +1,5 @@
 """
-Configuracoes do Gerenciador Pos-Venda (v1.6.1).
+Configuracoes do Gerenciador Pos-Venda (v1.7.0).
 
 Reaproveita o padrao de configuracao via variaveis de ambiente do
 `modulo-posVenda` original (python-decouple + .env, RNF-05), mas com banco
@@ -290,3 +290,7 @@ MIP_CONFERENCIA_PLANILHA = config("MIP_CONFERENCIA_PLANILHA", default=False, cas
 # Módulo Financeiro (Entrada > IXC) usa para buscar as planilhas de
 # faturamento de implantação dos LOTEs do MIP. Vazio = API desligada.
 FINANCEIRO_API_TOKEN = config("FINANCEIRO_API_TOKEN", default="")
+
+# API de equipamentos por INEP (apps/escolas/api_equipamentos.py, FEAT-058):
+# token Bearer próprio, separado do financeiro. Vazio = API desligada.
+EQUIPAMENTOS_API_TOKEN = config("EQUIPAMENTOS_API_TOKEN", default="")
