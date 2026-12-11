@@ -169,6 +169,72 @@
             </p>
             {% endif %}
 
+            {% if complementares_lado2 %}
+            <!-- FEAT-060: faturamento complementar somado ao Lado 2 por INEP,
+                 manual, com prévia do total contra a planilha do MIP. -->
+            <div class="border-t border-amber-200 dark:border-amber-800/60 mt-3 pt-3 flex flex-col gap-3">
+                <h3 class="text-[10px] font-black uppercase text-amber-700 dark:text-amber-400">Faturamento complementar</h3>
+                {% for c in complementares_lado2 %}
+                <div class="bg-white dark:bg-gray-900 rounded-xl p-3 flex flex-col gap-1">
+                    <p class="font-black text-gray-700 dark:text-gray-300">
+                        {{ c.complementar.rotulo }} <span class="font-bold text-gray-400 dark:text-gray-500">— {{ c.complementar.get_status_display }}</span>
+                    </p>
+                    {% if c.kit %}<p class="text-gray-600 dark:text-gray-400">KIT: {{ c.kit }} <span class="text-gray-400 dark:text-gray-500">(troca o KIT do Lado 2)</span></p>{% endif %}
+                    {% for descricao, quantidade in c.produtos.items %}<p class="text-gray-600 dark:text-gray-400">{{ descricao }} — +{{ quantidade }} un.</p>{% endfor %}
+
+                    {% if c.complementar.somado_lado2_em %}
+                    <p class="text-[10px] font-bold text-green-600 dark:text-green-400 uppercase tracking-wide mt-1">
+                        Somado ao Lado 2 em {{ c.complementar.somado_lado2_em|date:"d/m/Y H:i" }}{% if c.complementar.somado_lado2_por %} por {{ c.complementar.somado_lado2_por.get_full_name|default:c.complementar.somado_lado2_por.get_username }}{% endif %}
+                    </p>
+                    {% if pode_somar_complementar and somente_servico_editavel %}
+                    <form method="POST" action="{% url 'mip_complementar_desfazer_soma_lado2' inep=escola.inep pk=c.complementar.pk %}">
+                        {% csrf_token %}
+                        <button type="button" data-confirmar
+                                data-confirmar-titulo="Desfazer a soma?"
+                                data-confirmar-mensagem="O Lado 2 volta ao que era antes de somar o {{ c.complementar.rotulo }}."
+                                data-confirmar-texto-botao="Desfazer"
+                                data-confirmar-cor="perigo"
+                                class="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 underline">
+                            Desfazer soma
+                        </button>
+                    </form>
+                    {% endif %}
+                    {% else %}
+                    {% if not request.user.is_visualizador %}
+                    <p class="text-gray-600 dark:text-gray-400 mt-1">
+                        Lado 2 depois de somar:
+                        <span class="font-black">{% if c.total_depois is not None %}R$ {{ c.total_depois|intcomma }}{% else %}—{% endif %}</span>
+                        {% if valor_total_lado3 is not None %}
+                        · Planilha MIP: R$ {{ valor_total_lado3|intcomma }}
+                        {% if c.bate_com_lado3 %}<span class="font-black text-green-600 dark:text-green-400">✔ bate</span>{% else %}<span class="font-black text-red-500 dark:text-red-400">não bate</span>{% endif %}
+                        {% endif %}
+                    </p>
+                    {% endif %}
+                    {% for p in c.produtos_ja_no_lado2 %}
+                    <p class="text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                        Atenção: {{ p.descricao }} já está no Lado 2 ({{ p.atual }} un.) — vai para {{ p.depois }} un.
+                    </p>
+                    {% endfor %}
+                    {% if c.bloqueio %}
+                    <p class="text-[10px] text-gray-400 dark:text-gray-500 italic">{{ c.bloqueio }}</p>
+                    {% elif pode_somar_complementar %}
+                    <form method="POST" action="{% url 'mip_complementar_somar_lado2' inep=escola.inep pk=c.complementar.pk %}">
+                        {% csrf_token %}
+                        <button type="button" data-confirmar
+                                data-confirmar-titulo="Somar o {{ c.complementar.rotulo }} ao Lado 2?"
+                                data-confirmar-mensagem="{% if c.kit %}O KIT do Lado 2 passa a ser {{ c.kit }}. {% endif %}{% if c.produtos %}Os produtos do complementar somam à quantidade do Lado 2. {% endif %}Fica registrado no histórico do RI e pode ser desfeito."
+                                data-confirmar-texto-botao="Somar"
+                                class="self-start mt-1 px-4 py-2 bg-pv-black text-pv-yellow font-black uppercase italic text-[10px] rounded-xl hover:bg-gray-800 transition shadow">
+                            Somar ao Lado 2
+                        </button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             {% if somente_servico_editavel and not request.user.is_visualizador %}
             <!-- RN-089/RN-092: lançamento restrito ao catálogo "só valor
                  de serviço" (LPU sem "Equipamentos R$") — nunca o KIT nem

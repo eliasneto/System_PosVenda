@@ -19,6 +19,11 @@ urlpatterns = [
         views.planilha_eace_sincronizar_todas_view,
         name="planilha_eace_sincronizar_todas",
     ),
+    path(
+        "administrador/planilha-eace/<int:pk>/download/",
+        views.planilha_eace_download_view,
+        name="planilha_eace_download",
+    ),
     path("administrador/relatorio/", views.relatorio_administrador_view, name="relatorio_administrador"),
     path(
         "administrador/relatorio/faturamento-eace-materiais/",

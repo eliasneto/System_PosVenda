@@ -90,6 +90,11 @@ depois de um novo registro, sem recarregar a página.
                     <span class="font-bold text-gray-800 dark:text-gray-200">{{ entrada.valor_novo }}</span>
                     {% endif %}
                 </p>
+                {% if entrada.planilha_eace %}
+                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">
+                    Planilha EACE: {{ entrada.planilha_eace.nome_original }} ({{ entrada.planilha_eace.enviado_em|date:"d/m/Y H:i" }})
+                </p>
+                {% endif %}
                 {% elif entrada.tipo == 'importacao_massa' %}
                 <p class="text-[10px] font-black uppercase text-sky-600 dark:text-sky-400 mb-1">Importação em massa</p>
                 <p class="text-xs text-gray-700 dark:text-gray-300 whitespace-pre-line">{{ entrada.mensagem }}</p>

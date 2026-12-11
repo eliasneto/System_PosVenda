@@ -4373,9 +4373,74 @@ registrar a integração em `architecture.md`.
 
 ---
 
+### FEAT-059 — Histórico das Planilhas EACE importadas (RI, 3º lado)
+
+**Descrição:** Pedido do usuário (2026-12-09): guardar todas as Planilhas
+EACE importadas em vez de apagar a anterior a cada upload. A última
+enviada continua sendo a única usada pelo Sincronizador.
+**Tipo:** fullstack
+**Status:** 🔍 Aguardando QA
+**Prioridade:** Média.
+**Critérios de aceite:**
+- Novo upload marca a nova planilha como em uso (`em_uso`) e as
+  anteriores como fora de uso; nada é apagado (registro nem arquivo). ✅
+- Tela "Administrador > Planilha EACE" lista o histórico (arquivo,
+  usuário, data, Em uso/Anterior) com download de cada uma, com o nome
+  original. Download restrito a Administrador (403), 404 se não existe. ✅
+- Cada entrada da linha do tempo do RI gravada pelo Sincronizador
+  (individual ou em lote) fica ligada à planilha usada e mostra o nome e a
+  data dela. ✅
+- Planilhas substituídas antes desta versão não são recuperáveis (o
+  upload antigo apagava o arquivo).
+**Regras relacionadas:** RN-021, RN-022, RN-062.
+**Dependências:** FEAT-023, FEAT-024, FEAT-025.
+**Tipo de validação:** QA.
+**Entrega do Dev:** `PlanilhaEace.em_uso` + `substituir`/`ativa`
+(apps/ri/models.py), `RiHistorico.planilha_eace`, migração
+`0051_planilha_eace_historico`, `planilha_eace_download_view` e rota,
+templates `planilha_eace.html` e `_historico_panel.html`, admin. Testes em
+`apps/ri/tests.py` (6 novos/ajustados); suíte completa 1.804 testes ok.
+**Pendência atual:** aguardando QA; Orquestrador atualizar a RN-021.
+
+---
+
+### FEAT-060 — MIP: somar o faturamento complementar ao Lado 2 (IXC)
+
+**Descrição:** Pedido do usuário (2026-12-11). A planilha do MIP vem com
+o valor cheio, mas o Lado 2 não contava o complementar (ex.: INEP 35285997).
+O complementar passa a poder ser somado manualmente ao Lado 2, por INEP.
+**Tipo:** fullstack
+**Status:** 🔍 Aguardando QA
+**Prioridade:** Alta.
+**Critérios de aceite:**
+- O card do Lado 2 do MIP lista os complementares do RI atual, com a
+  prévia do total depois da soma comparada à planilha do MIP ("bate" ou
+  "não bate"). Produto que já está no Lado 2 gera um aviso. ✅
+- "Somar ao Lado 2": o KIT troca, os produtos somam. Cada complementar só
+  é somado uma vez, com registro de quem e quando, e entra no histórico
+  do RI. ✅
+- "Desfazer soma" volta o Lado 2 ao que era; é recusado se o Lado 2 mudou
+  depois da soma. ✅
+- Só com o Status (MIP) em "Aguardando Validação EACE" e o complementar
+  enviado ou respondido. Todos os perfis, menos o Visualizador. ✅
+**Regras relacionadas:** RN-113, RN-092, RN-093.
+**Dependências:** faturamento complementar (v1.6.0), FEAT-034/FEAT-039.
+**Tipo de validação:** QA.
+**Entrega do Dev:** campos `somado_lado2_em`, `somado_lado2_por` e
+`soma_lado2` em `FaturamentoComplementar` (migração
+`0052_faturamento_complementar_soma_lado2`), `apps/escolas/complementar_lado2.py`,
+2 views e rotas em `apps/escolas`, bloco no `mip_detail.html`. Testes em
+`apps/escolas/tests_complementar_lado2.py` (11); suíte completa com 1.815
+testes ok.
+**Pendência atual:** aguardando QA.
+
+---
+
 ## Histórico de Alterações
 | Data | Alteração |
 |---|---|
+| 2026-12-11 | FEAT-060: somar o faturamento complementar ao Lado 2 (IXC) pela tela do MIP, manual por INEP, com prévia contra a planilha do MIP e opção de desfazer. Versão 1.9.0 |
+| 2026-12-09 | FEAT-059: histórico das Planilhas EACE importadas (nada é apagado; última enviada em uso; download e ligação com a linha do tempo do RI). Versão 1.8.0 |
 | 2026-11-30 | Sincronização do Relatório EACE (MIP) deixa de criar, alterar ou remover o Lado 3 de INEP com o MIP em "Processo Concluído" (mesmo com "Sobrepor"); presença e Cod Fornecedor continuam sendo gravados. Implementado pelo Dev (`sincronizar_relatorio_eace_mip_de_todas_as_escolas`, teste `test_mip_concluido_nunca_tem_o_lado3_alterado`), `🔍 Aguardando QA`, ainda não implantado. Na produção, o Lado 3 de 18 INEPs do lote 11 (TO), apagado pela sincronização de 10/11/2026, foi restaurado a partir do histórico do RI (36 itens, R$ 278.711,46; backup `backups/pre_restauracao_lado3_20261130_144028.sql.gz`) | Bug real achado pelo usuário no relatório da FEAT-058: 30 INEPs concluídos sem Lado 3; 18 perderam o Lado 3 na sincronização, 12 (8 SP, 4 DF) nunca tiveram e ficam pendentes de uma planilha da EACE. RN pendente de formalização pelo Orquestrador |
 | 2026-10-13 | Upload do Relatório EACE (MIP) passa a aceitar a coluna "Municipio"/"Município" como "CIDADE", implementado pelo Dev, `🔍 Aguardando QA` | Pedido do usuário: a "Base contrato" da MEGA vem com "Municipio" no lugar de "CIDADE" |
 | 2026-10-13 | Grid do MIP recomeça a cada planilha nova do Relatório EACE (MIP), implementado pelo Dev, `🔍 Aguardando QA`: o upload já sincroniza sozinho (com INEP de Lado 3 preenchido, espera a escolha Sobrepor/Só os vazios); na 1ª sincronização de cada planilha, todo INEP retirado pelo X volta ao grid e todo INEP pausado é retomado, com registro no histórico do RI; ressincronizar a mesma planilha não recomeça | Pedido do usuário; decisões dele: sincronizar no upload, todos os retirados voltam, despausar todos. RN ainda não numerada, pendência do Orquestrador formalizar em `business_rules.md` junto com Pausar/Retomar e Retirar da lista |

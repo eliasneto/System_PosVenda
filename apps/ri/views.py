@@ -12,7 +12,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Case, IntegerField, Prefetch, Q, Value, When
 from django.db.models.functions import Coalesce
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -444,7 +444,7 @@ def _nome_usuario(usuario):
     return usuario.get_full_name() or usuario.username
 
 
-def _registrar_log_campo(ri, usuario, campo, valor_anterior, valor_novo):
+def _registrar_log_campo(ri, usuario, campo, valor_anterior, valor_novo, planilha_eace=None):
     """RN-008 (esclarecida em 2026-08-26): grava uma entrada de log
     automático — cadastro ou alteração de campo — na linha do tempo do RI.
     Reaproveitado por toda ação que precisa registrar "campo mudou de X
@@ -458,6 +458,7 @@ def _registrar_log_campo(ri, usuario, campo, valor_anterior, valor_novo):
         campo=campo,
         valor_anterior=valor_anterior,
         valor_novo=valor_novo,
+        planilha_eace=planilha_eace,
     )
     # FEAT-011/RF-12: mesmo evento também vira registro de auditoria
     # técnica — cobre responsável (RN-012) e cadastro/edição/exclusão dos
@@ -486,7 +487,7 @@ def _resumo_item_ixc(descricao, quantidade, valor_unitario=None):
     return resumo
 
 
-def _registrar_historico_sincronizador(ri, usuario, resultado, origem):
+def _registrar_historico_sincronizador(ri, usuario, resultado, origem, planilha=None):
     """RN-062/RN-008: grava na linha do tempo do RI todo item criado,
     atualizado (Quantidade/Valor mudou de uma planilha para outra) ou
     removido (não veio mais na Planilha EACE ativa) por uma sincronização
@@ -495,7 +496,8 @@ def _registrar_historico_sincronizador(ri, usuario, resultado, origem):
     lote (FEAT-025, "Sincronizador em lote"), único texto que muda entre
     as duas chamadas. `resultado["atualizados"]`/`resultado["removidos"]`
     só vêm preenchidos fora de "Implantação EACE"/"Em Andamento" (RN-062,
-    `sincronizar_relatorio_eace_da_planilha`)."""
+    `sincronizar_relatorio_eace_da_planilha`). `planilha` (FEAT-059): a
+    Planilha EACE usada na sincronização, ligada a cada entrada."""
     for item in resultado["criados"]:
         campo = (
             f"KIT Instalado (Relatório EACE, {origem})"
@@ -505,6 +507,7 @@ def _registrar_historico_sincronizador(ri, usuario, resultado, origem):
         _registrar_log_campo(
             ri, usuario, campo, "",
             _resumo_item_ixc(item.descricao_item, item.quantidade, item.valor_unitario),
+            planilha_eace=planilha,
         )
     for item, resumo_anterior in resultado["atualizados"]:
         campo = (
@@ -515,12 +518,14 @@ def _registrar_historico_sincronizador(ri, usuario, resultado, origem):
         _registrar_log_campo(
             ri, usuario, campo, resumo_anterior,
             _resumo_item_ixc(item.descricao_item, item.quantidade, item.valor_unitario),
+            planilha_eace=planilha,
         )
     for descricao_item, quantidade, valor_unitario, eh_kit in resultado["removidos"]:
         _registrar_log_campo(
             ri, usuario, f"Item do Relatório EACE (removido, {origem})",
             _resumo_item_ixc(descricao_item, quantidade, valor_unitario),
             "Removido — não veio mais na Planilha EACE ativa",
+            planilha_eace=planilha,
         )
 
 
@@ -1320,7 +1325,7 @@ def ri_validar_notas_fiscais_view(request, pk):
 
     if _requisicao_htmx(request):
         historico_page_obj = Paginator(
-            ri.historico.select_related("autor").prefetch_related(Prefetch("documentos", queryset=Documento.todos.all())),
+            ri.historico.select_related("autor", "planilha_eace").prefetch_related(Prefetch("documentos", queryset=Documento.todos.all())),
             HISTORICO_ITENS_POR_PAGINA,
         ).get_page(1)
         return _fragmento_historico_htmx(request, ri, RiHistoricoForm(), historico_page_obj)
@@ -2385,7 +2390,9 @@ def ri_detail_view(request, inep):
                 messages.error(request, str(erro))
                 return redirect("ri_detail", inep=inep)
 
-            _registrar_historico_sincronizador(ri, request.user, resultado, "Sincronizador")
+            _registrar_historico_sincronizador(
+                ri, request.user, resultado, "Sincronizador", PlanilhaEace.ativa()
+            )
 
             partes = []
             if resultado["criados"]:
@@ -2486,7 +2493,7 @@ def ri_detail_view(request, inep):
     historico_page_obj = None
     if ri:
         historico_paginator = Paginator(
-            ri.historico.select_related("autor").prefetch_related(Prefetch("documentos", queryset=Documento.todos.all())), HISTORICO_ITENS_POR_PAGINA
+            ri.historico.select_related("autor", "planilha_eace").prefetch_related(Prefetch("documentos", queryset=Documento.todos.all())), HISTORICO_ITENS_POR_PAGINA
         )
         historico_page_obj = historico_paginator.get_page(request.GET.get("historico_page"))
 
@@ -2642,7 +2649,25 @@ def planilha_eace_view(request):
     return render(request, "ri/planilha_eace.html", {
         "form": form,
         "planilha_ativa": PlanilhaEace.ativa(),
+        # FEAT-059: todas as planilhas importadas, da mais nova para a
+        # mais antiga.
+        "historico_planilhas": PlanilhaEace.objects.select_related("enviado_por"),
     })
+
+
+@login_required
+def planilha_eace_download_view(request, pk):
+    """FEAT-059: baixa uma Planilha EACE do histórico (a ativa ou uma
+    anterior), com o nome original do arquivo. Restrita a Administrador,
+    como a tela."""
+    if not request.user.is_administrador:
+        return HttpResponseForbidden("Somente Administrador pode acessar esta tela.")
+    planilha = get_object_or_404(PlanilhaEace, pk=pk)
+    if not planilha.arquivo or not planilha.arquivo.storage.exists(planilha.arquivo.name):
+        raise Http404("Arquivo da planilha não encontrado.")
+    return FileResponse(
+        planilha.arquivo.open("rb"), as_attachment=True, filename=planilha.nome_original
+    )
 
 
 @login_required
@@ -2664,6 +2689,7 @@ def planilha_eace_sincronizar_todas_view(request):
         return redirect("planilha_eace")
 
     total_atualizados = 0
+    planilha = PlanilhaEace.ativa()
 
     for ri, resultado in processados:
         if resultado in (RI_BLOQUEADO_FATURAMENTO_CONCLUIDO, RI_SEM_LINHA_NA_PLANILHA):
@@ -2673,7 +2699,7 @@ def planilha_eace_sincronizar_todas_view(request):
         # pelo lote entra na linha do tempo do RI correspondente, igual ao
         # Sincronizador individual (FEAT-024) — mesmo rótulo, só
         # identificando a origem em lote.
-        _registrar_historico_sincronizador(ri, request.user, resultado, "Sincronizador em lote")
+        _registrar_historico_sincronizador(ri, request.user, resultado, "Sincronizador em lote", planilha)
 
         if resultado["criados"] or resultado["atualizados"] or resultado["removidos"]:
             total_atualizados += 1

@@ -2121,6 +2121,11 @@ reprocessado a cada sincronização.
   colunas é rejeitado com mensagem objetiva, sem gravar.
 - Cada novo upload bem-sucedido substitui o arquivo ativo anterior — existe
   no máximo 1 arquivo ativo por vez.
+- Ampliação (2026-12-09, pedido do usuário, FEAT-059): as planilhas
+  anteriores não são mais apagadas — ficam guardadas como histórico
+  (arquivo e registro), com download na mesma tela. Só a última enviada
+  fica em uso pelo Sincronizador; cada item que ele cria, altera ou
+  remove fica ligado, na linha do tempo do RI, à planilha que o originou.
 - Tela exibe nome do arquivo ativo, data/hora e usuário do último upload.
 - Ação de upload restrita a Administrador (extensão da RN-004).
 - Ampliação (2026-09-02, pedido do usuário): aceita também o arquivo
@@ -3999,9 +4004,37 @@ Validação no mesmo worker em vez de um container próprio.
 
 **Status:** Ativa.
 
+### RN-113 — Somar o faturamento complementar ao Lado 2 (IXC) pelo MIP
+
+**Descrição:** Pedido do usuário (2026-12-11). O faturamento complementar
+não altera o Lado 2 (v1.6.0), mas a planilha do MIP traz o valor cheio
+(KIT final + produtos a mais). Na tela do MIP, cada complementar do RI
+atual aparece no card do Lado 2 com a prévia do total depois da soma,
+comparado ao total da planilha do MIP. O usuário soma manualmente, um
+INEP por vez (sem soma em lote, por decisão do usuário).
+
+**Critérios:**
+- O KIT do complementar troca o KIT do Lado 2. O complementar traz o KIT
+  final e cobra só a diferença de equipamento.
+- Um produto do complementar soma à quantidade do mesmo produto no Lado 2
+  ou entra como item novo. Quando o produto já está no Lado 2, a tela avisa
+  que a quantidade vai aumentar, porque em alguns INEPs ele foi lançado
+  antes do complementar.
+- Só vale para complementar enviado ou respondido, com o Status (MIP) em
+  "Aguardando Validação EACE".
+- Cada complementar só pode ser somado uma vez.
+- Todos os perfis podem somar, menos o Visualizador (só leitura, RN-093).
+- Cada mudança é registrada no histórico do RI. A soma pode ser desfeita;
+  o sistema recusa desfazer se o Lado 2 mudou depois da soma.
+
+**Features relacionadas:** FEAT-060; v1.6.0 (faturamento complementar).
+
+**Status:** Ativa.
+
 ## Histórico de Alterações
 | Data | Regra | Alteração |
 |---|---|---|
+| 2026-12-11 | RN-113 criada | Usuário pediu para o Lado 2 do MIP poder somar o complementar (INEP 35285997: KIT 9 → KIT 14 no C1, diferença de R$ 7.607,55 contra a planilha do MIP) |
 | 2026-11-11 | RN-057 emendada: NF já enviada no portal vira "Atenção" (não "Erro") e conta para o avanço do RI | Usuário: "se a NF já está lá, não deveria ser erro, apenas atenção" (Logs 1947 e 1795) |
 | 2026-11-11 | RN-058 emendada: nova tentativa automática mantém o lugar na fila | Fila de 385 itens no servidor; tentativas com "Enviar notas" falhando deixavam a nota anexada e "Pendente" no portal até voltar a vez |
 | 2026-11-10 | RN-058 emendada (`ADR-009`): robôs do RPA EACE em paralelo, cadastrados no admin com login próprio, 1 robô por INEP | Usuário pediu N robôs rodando juntos na mesma fila, cada um com usuário/senha próprios e navegador próprio, sem separar RI e MIP |

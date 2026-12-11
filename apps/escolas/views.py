@@ -24,9 +24,16 @@ from apps.ri.cancelamento_eace import (
     motivo_bloqueio_cancelamento_faturamento_mip,
 )
 from apps.ri.forms import RiHistoricoForm, RiItemIxcProdutoFormSet
-from apps.ri.models import Documento, EmailFinanceiroLog, KitPadrao, Ri, RiHistorico, RiItemIxc
+from apps.ri.models import Documento, EmailFinanceiroLog, FaturamentoComplementar, KitPadrao, Ri, RiHistorico, RiItemIxc
 from apps.ri.services import sincronizar_divergencia_kit_relatorio
 
+from .complementar_lado2 import (
+    SomaComplementarError,
+    complementares_do_mip,
+    desfazer_soma_lado2,
+    pode_somar_lado2,
+    somar_ao_lado2,
+)
 # `LoteEmailForm` — e-mail do LOTE comentado (pedido do usuário, 2026-09-15, ver `.forms`).
 from .forms import LoteNotasFiscaisZipUploadForm, NotasFiscaisMipUploadForm, PlanilhaRelatorioEaceMipUploadForm
 from .models import Escola, EscolaItemRelatorioEaceMip, Lote, NotasFiscaisMip, PlanilhaRelatorioEaceMip
@@ -1451,6 +1458,11 @@ def mip_detail_view(request, inep):
             "lote_do_inep": escola.lotes.order_by("-criado_em").first(),
             "somente_servico_editavel": somente_servico_editavel,
             "produto_servico_formset": produto_servico_formset,
+            # FEAT-060: complementares do INEP, com a prévia da soma ao Lado 2.
+            "complementares_lado2": complementares_do_mip(
+                escola, ri, escola.lote, catalogo_kits, valor_total_lado3 if not valor_total_lado3_incompleto else None,
+            ),
+            "pode_somar_complementar": pode_somar_lado2(request.user),
             **_contexto_cancelar_faturamento_mip(escola, ri, request.user),
         },
     )
@@ -1631,6 +1643,36 @@ def mip_item_ixc_delete_view(request, item_pk):
         )
         sincronizar_divergencia_kit_relatorio(ri)
         messages.success(request, "Item excluído.")
+    return redirect("mip_detail", inep=inep)
+
+
+@login_required
+@require_POST
+def mip_complementar_somar_lado2_view(request, inep, pk):
+    """FEAT-060: soma o faturamento complementar ao Lado 2 (IXC) do INEP."""
+    return _somar_ou_desfazer_complementar(request, inep, pk, desfazer=False)
+
+
+@login_required
+@require_POST
+def mip_complementar_desfazer_soma_lado2_view(request, inep, pk):
+    """FEAT-060: desfaz a soma do complementar ao Lado 2 (IXC)."""
+    return _somar_ou_desfazer_complementar(request, inep, pk, desfazer=True)
+
+
+def _somar_ou_desfazer_complementar(request, inep, pk, desfazer):
+    if not pode_somar_lado2(request.user):
+        return HttpResponseForbidden("O perfil Visualizador é só leitura.")
+    complementar = get_object_or_404(FaturamentoComplementar, pk=pk, ri__escola__inep=inep)
+    try:
+        if desfazer:
+            desfazer_soma_lado2(complementar, request.user)
+            messages.success(request, f"Soma do complementar {complementar.rotulo} desfeita: o Lado 2 voltou ao que era.")
+        else:
+            somar_ao_lado2(complementar, request.user)
+            messages.success(request, f"Complementar {complementar.rotulo} somado ao Lado 2.")
+    except SomaComplementarError as erro:
+        messages.error(request, str(erro))
     return redirect("mip_detail", inep=inep)
 
 

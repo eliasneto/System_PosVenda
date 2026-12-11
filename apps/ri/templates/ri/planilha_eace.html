@@ -35,6 +35,9 @@
                     Enviado por <span class="font-bold">{{ planilha_ativa.enviado_por.username|default:"—" }}</span>
                     em {{ planilha_ativa.enviado_em|date:"d/m/Y H:i" }}
                 </p>
+                <a href="{% url 'planilha_eace_download' planilha_ativa.pk %}" class="inline-flex items-center gap-1 mt-2 text-xs font-black uppercase text-gray-700 dark:text-gray-200 hover:underline">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar
+                </a>
             </div>
         </div>
         <!-- FEAT-025/RN-023: aplica o Sincronizador (RN-022/FEAT-024) ao
@@ -57,7 +60,8 @@
         </h2>
         <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
             Arquivo <span class="font-bold">.csv</span> com as colunas Projeto (INEP), Descrição do
-            Item, Qtde Produto e Valor Unit UR. Um novo envio substitui o arquivo atual.
+            Item, Qtde Produto e Valor Unit UR. O novo envio passa a ser o arquivo em uso; os
+            anteriores ficam guardados no histórico abaixo.
         </p>
         <form method="POST" enctype="multipart/form-data" class="space-y-4">
             {% csrf_token %}
@@ -92,5 +96,48 @@
             })();
         </script>
     </div>
+</div>
+
+<!-- FEAT-059: histórico de todas as planilhas importadas. -->
+<div class="bg-white dark:bg-gray-900 p-6 rounded-[2rem] border border-gray-100 dark:border-gray-800 shadow-sm mt-6">
+    <h2 class="text-sm font-black uppercase italic text-gray-900 dark:text-gray-100 mb-4">Histórico de planilhas importadas</h2>
+    {% if historico_planilhas %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="text-left text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-800">
+                    <th class="py-2 pr-4">Arquivo</th>
+                    <th class="py-2 pr-4">Enviado por</th>
+                    <th class="py-2 pr-4">Enviado em</th>
+                    <th class="py-2 pr-4">Situação</th>
+                    <th class="py-2"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for planilha in historico_planilhas %}
+                <tr class="border-b border-gray-50 dark:border-gray-800/60">
+                    <td class="py-2 pr-4 font-bold text-gray-800 dark:text-gray-100">{{ planilha.nome_original }}</td>
+                    <td class="py-2 pr-4 text-gray-600 dark:text-gray-300">{{ planilha.enviado_por.username|default:"—" }}</td>
+                    <td class="py-2 pr-4 text-gray-600 dark:text-gray-300">{{ planilha.enviado_em|date:"d/m/Y H:i" }}</td>
+                    <td class="py-2 pr-4">
+                        {% if planilha.em_uso %}
+                        <span class="px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 text-[10px] font-black uppercase">Em uso</span>
+                        {% else %}
+                        <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 text-[10px] font-black uppercase">Anterior</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-2 text-right">
+                        <a href="{% url 'planilha_eace_download' planilha.pk %}" class="inline-flex items-center gap-1 text-xs font-black uppercase text-gray-700 dark:text-gray-200 hover:underline">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-gray-500 dark:text-gray-400">Nenhuma planilha importada ainda.</p>
+    {% endif %}
 </div>
 {% endblock %}

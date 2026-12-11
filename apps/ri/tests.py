@@ -6901,18 +6901,54 @@ class PlanilhaEaceViewTests(TestCase):
         self.assertEqual(PlanilhaEace.objects.count(), 0)
         self.assertContains(resp, "Colunas obrigatórias ausentes")
 
-    def test_novo_upload_substitui_anterior(self):
+    def test_novo_upload_vira_ativa_e_guarda_a_anterior_no_historico(self):
+        """FEAT-059: o novo upload passa a ser a planilha em uso; a
+        anterior continua guardada (registro e arquivo), fora de uso."""
         self.client.force_login(self.admin)
         self.client.post(reverse("planilha_eace"), {
             "arquivo": _csv_planilha_eace(nome="EACE_v1.csv"),
         })
-        arquivo_antigo = PlanilhaEace.objects.first().arquivo
+        antiga = PlanilhaEace.objects.get()
         self.client.post(reverse("planilha_eace"), {
             "arquivo": _csv_planilha_eace(nome="EACE_v2.csv"),
         })
-        self.assertEqual(PlanilhaEace.objects.count(), 1)
-        self.assertEqual(PlanilhaEace.objects.first().nome_original, "EACE_v2.csv")
-        self.assertFalse(arquivo_antigo.storage.exists(arquivo_antigo.name))
+        self.assertEqual(PlanilhaEace.objects.count(), 2)
+        self.assertEqual(PlanilhaEace.ativa().nome_original, "EACE_v2.csv")
+        antiga.refresh_from_db()
+        self.assertFalse(antiga.em_uso)
+        self.assertTrue(antiga.arquivo.storage.exists(antiga.arquivo.name))
+        self.assertEqual(PlanilhaEace.objects.filter(em_uso=True).count(), 1)
+
+    def test_pagina_lista_historico_de_planilhas(self):
+        PlanilhaEace.substituir(_csv_planilha_eace(nome="EACE_v1.csv"), self.admin)
+        PlanilhaEace.substituir(_csv_planilha_eace(nome="EACE_v2.csv"), self.admin)
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("planilha_eace"))
+        self.assertContains(resp, "Histórico de planilhas importadas")
+        self.assertContains(resp, "EACE_v1.csv")
+        self.assertContains(resp, "EACE_v2.csv")
+        self.assertContains(resp, "Em uso")
+        self.assertContains(resp, "Anterior")
+
+    def test_download_de_planilha_anterior_devolve_o_arquivo_com_nome_original(self):
+        antiga = PlanilhaEace.substituir(_csv_planilha_eace(nome="EACE_v1.csv"), self.admin)
+        PlanilhaEace.substituir(_csv_planilha_eace(nome="EACE_v2.csv"), self.admin)
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("planilha_eace_download", kwargs={"pk": antiga.pk}))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("EACE_v1.csv", resp["Content-Disposition"])
+        self.assertIn(b"Projeto", b"".join(resp.streaming_content))
+
+    def test_download_restrito_a_administrador(self):
+        planilha = PlanilhaEace.substituir(_csv_planilha_eace(), self.admin)
+        self.client.force_login(self.analista)
+        resp = self.client.get(reverse("planilha_eace_download", kwargs={"pk": planilha.pk}))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_download_de_planilha_inexistente_da_404(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("planilha_eace_download", kwargs={"pk": 999}))
+        self.assertEqual(resp.status_code, 404)
 
     def test_analista_nao_acessa(self):
         self.client.force_login(self.analista)
@@ -7224,6 +7260,21 @@ class SincronizarRelatorioEaceDaPlanilhaTests(TestCase):
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(RiItemRelatorioEace.objects.get(ri=self.ri).descricao_item, "Nobreak")
+
+    def test_historico_do_ri_registra_a_planilha_usada_pelo_sincronizador(self):
+        """FEAT-059: a entrada da linha do tempo do item lançado pelo
+        Sincronizador fica ligada à planilha que o originou."""
+        self._upload_planilha([
+            _linha_planilha_eace(self.escola.inep, "Nobreak - Equip - MEGA - CO"),
+        ])
+        planilha = PlanilhaEace.ativa()
+        self.client.force_login(self.analista)
+        self.client.post(
+            reverse("ri_detail", kwargs={"inep": self.escola.inep}),
+            {"acao": "sincronizar_planilha_eace"},
+        )
+        entrada = RiHistorico.objects.get(ri=self.ri, campo__contains="Relatório EACE, Sincronizador")
+        self.assertEqual(entrada.planilha_eace, planilha)
 
     def test_salvar_vazio_apos_sincronizar_confirma_que_ja_esta_salvo(self):
         """Clicar em "Salvar" (formulário manual) por engano depois de

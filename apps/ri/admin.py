@@ -44,12 +44,13 @@ class KitPadraoAdmin(admin.ModelAdmin):
 
 @admin.register(PlanilhaEace)
 class PlanilhaEaceAdmin(admin.ModelAdmin):
-    """RN-021: só leitura por aqui — o upload/substituição é feito pela
-    tela "Administrador > Planilha EACE" (FEAT-023), que já garante o
-    singleton (no máximo 1 registro ativo)."""
+    """RN-021/FEAT-059: só leitura por aqui — o upload é feito pela tela
+    "Administrador > Planilha EACE" (FEAT-023), que marca a nova como em
+    uso e guarda as anteriores como histórico."""
 
-    list_display = ("nome_original", "enviado_por", "enviado_em")
-    readonly_fields = ("nome_original", "enviado_por", "enviado_em")
+    list_display = ("nome_original", "enviado_por", "enviado_em", "em_uso")
+    list_filter = ("em_uso",)
+    readonly_fields = ("nome_original", "enviado_por", "enviado_em", "em_uso")
 
     def has_add_permission(self, request):
         return False

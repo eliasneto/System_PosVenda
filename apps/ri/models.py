@@ -2,7 +2,7 @@ import re
 from decimal import Decimal
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 
 from apps.escolas.models import Escola
 
@@ -452,13 +452,16 @@ class KitPadrao(models.Model):
 
 
 class PlanilhaEace(models.Model):
-    """FEAT-023/RN-021: arquivo ativo da Planilha EACE (faturamento por
-    INEP, mesmo layout de `doc/EACE.csv`), enviado pela tela "Administrador
-    > Planilha EACE". Não guarda as linhas em tabela própria — o
-    Sincronizador do Lado Relatório EACE (RN-022) reprocessa este arquivo
-    sob demanda a cada clique, filtrando pelo INEP do RI. Singleton: existe
-    no máximo 1 registro; um novo upload substitui o arquivo (e o
-    registro) anterior."""
+    """FEAT-023/RN-021: Planilha EACE (faturamento por INEP, mesmo layout
+    de `doc/EACE.csv`), enviada pela tela "Administrador > Planilha EACE".
+    Não guarda as linhas em tabela própria — o Sincronizador do Lado
+    Relatório EACE (RN-022) reprocessa o arquivo ativo sob demanda a cada
+    clique, filtrando pelo INEP do RI.
+
+    FEAT-059 (2026-12-09): histórico das importações. Antes, um novo
+    upload apagava o registro e o arquivo anteriores; agora todos ficam
+    guardados e só o último enviado tem `em_uso=True` (é o único que o
+    Sincronizador usa). Nada é apagado do disco."""
 
     COLUNAS_OBRIGATORIAS = ("Projeto", "Descrição do Item", "Qtde Produto", "Valor Unit UR")
 
@@ -473,31 +476,34 @@ class PlanilhaEace(models.Model):
         verbose_name="Enviado por",
     )
     enviado_em = models.DateTimeField("Enviado em", auto_now_add=True)
+    # FEAT-059: marca a planilha em uso pelo Sincronizador (a última
+    # enviada). As anteriores ficam com `False`, guardadas como histórico.
+    em_uso = models.BooleanField("Em uso (ativa)", default=True)
 
     class Meta:
         verbose_name = "Planilha EACE"
-        verbose_name_plural = "Planilha EACE"
+        verbose_name_plural = "Planilhas EACE"
+        ordering = ["-enviado_em", "-id"]
 
     def __str__(self):
         return f"{self.nome_original} ({self.enviado_em:%d/%m/%Y %H:%M})"
 
     @classmethod
     def substituir(cls, arquivo, usuario):
-        """RN-021: novo upload substitui o arquivo ativo anterior — remove
-        o arquivo antigo do disco antes de gravar o novo (no máximo 1
-        registro ativo por vez)."""
-        for antiga in cls.objects.all():
-            antiga.arquivo.delete(save=False)
-            antiga.delete()
-        return cls.objects.create(
-            arquivo=arquivo, nome_original=arquivo.name, enviado_por=usuario
-        )
+        """RN-021/FEAT-059: o novo upload passa a ser a planilha ativa; as
+        anteriores continuam guardadas (registro e arquivo) como histórico,
+        só deixam de ser usadas pelo Sincronizador."""
+        with transaction.atomic():
+            cls.objects.filter(em_uso=True).update(em_uso=False)
+            return cls.objects.create(
+                arquivo=arquivo, nome_original=arquivo.name, enviado_por=usuario, em_uso=True
+            )
 
     @classmethod
     def ativa(cls):
-        """Único registro ativo, se houver — `None` quando nenhuma
+        """Planilha em uso pelo Sincronizador — `None` quando nenhuma
         planilha foi enviada ainda."""
-        return cls.objects.first()
+        return cls.objects.filter(em_uso=True).order_by("-enviado_em", "-id").first()
 
 
 class RiItemEace(models.Model):
@@ -957,6 +963,12 @@ class RiHistorico(models.Model):
         "FaturamentoComplementar", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="entradas_historico", verbose_name="Faturamento complementar",
     )
+    # FEAT-059 (2026-12-09): planilha EACE que originou o item criado,
+    # alterado ou removido pelo Sincronizador (só nessas entradas).
+    planilha_eace = models.ForeignKey(
+        "PlanilhaEace", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="entradas_historico", verbose_name="Planilha EACE",
+    )
     criado_em = models.DateTimeField("Criado em", auto_now_add=True)
 
     class Meta:
@@ -1151,6 +1163,15 @@ class FaturamentoComplementar(models.Model):
         "RiHistorico", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="+", verbose_name="Histórico da última resposta",
     )
+    # FEAT-060 (pedido do usuário, 2026-12-11): o complementar somado ao
+    # Lado 2 (IXC) pelo MIP. `soma_lado2` guarda o que mudou, para desfazer:
+    # {"kit_anterior": str, "kit_novo": str, "produtos": [{"descricao", "quantidade"}]}.
+    somado_lado2_em = models.DateTimeField("Somado ao Lado 2 em", null=True, blank=True)
+    somado_lado2_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", verbose_name="Somado ao Lado 2 por",
+    )
+    soma_lado2 = models.JSONField("Alterações no Lado 2", default=dict, blank=True)
 
     class Meta:
         verbose_name = "Faturamento complementar"

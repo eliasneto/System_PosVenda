@@ -97,6 +97,16 @@ urlpatterns = [
         name="mip_item_ixc_somente_servico_salvar",
     ),
     path(
+        "mip/<str:inep>/complementar/<int:pk>/somar-lado2/",
+        views.mip_complementar_somar_lado2_view,
+        name="mip_complementar_somar_lado2",
+    ),
+    path(
+        "mip/<str:inep>/complementar/<int:pk>/desfazer-soma-lado2/",
+        views.mip_complementar_desfazer_soma_lado2_view,
+        name="mip_complementar_desfazer_soma_lado2",
+    ),
+    path(
         "mip/lado-ixc/<int:item_pk>/excluir/",
         views.mip_item_ixc_delete_view,
         name="mip_item_ixc_delete",

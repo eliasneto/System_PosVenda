@@ -343,6 +343,18 @@ Na tela do INEP (**Projeto › MIP** › INEP):
 
 Outras ações na lista (Administrador e Analista): **Pausar** (o INEP fica fora da criação de LOTE), **Retomar** e **Retirar da lista** / **Retirar selecionados**.
 
+## Como somar o faturamento complementar ao Lado 2 do MIP (valor do MIP não bate)
+
+Esta seção vale quando o INEP teve faturamento complementar e o valor que veio na planilha do MIP é maior que o do sistema. A planilha do MIP vem com o valor cheio, mas o Lado 2 (IXC) não conta o complementar sozinho.
+
+1. Abra o INEP em **Projeto > MIP**. Ele precisa estar com o Status (MIP) em **Aguardando Validação EACE**.
+2. No card **IXC (2º)**, veja o bloco **Faturamento complementar**. Ele lista cada complementar (C1, C2…) com o KIT e os produtos.
+3. Confira a linha **"Lado 2 depois de somar"**. Ela mostra o total que o Lado 2 vai ficar e o total da planilha do MIP, com **✔ bate** ou **não bate**.
+4. Se aparecer **"Atenção: ... já está no Lado 2"**, aquele produto já foi lançado antes. Somar vai aumentar a quantidade; confira se é isso mesmo.
+5. Clique em **Somar ao Lado 2** e confirme. O KIT do complementar troca o KIT do Lado 2, e os produtos somam à quantidade.
+
+O complementar passa a mostrar **"Somado ao Lado 2 em ..."** e não pode ser somado de novo. Para voltar atrás, clique em **Desfazer soma**. Se o Lado 2 foi alterado depois da soma, o sistema não desfaz e pede para ajustar pelo RI. Tudo fica registrado no histórico do RI. O perfil Visualizador não vê os botões.
+
 ## O que fazer quando o cliente cancelou a NF de um INEP que já está no MIP
 
 Use quando a Nota Fiscal do RI já foi gerada, o INEP já foi para o MIP e o cliente cancelou a NF. Só o **Administrador** faz.
