@@ -115,7 +115,28 @@ class TravaFilaRpaEace(models.Model):
     reserva do próximo item da fila do RPA EACE - garante que 2 robôs não
     escolham ao mesmo tempo o mesmo item nem 2 itens do mesmo INEP. A trava
     é liberada antes de abrir o navegador (a execução em si roda em
-    paralelo)."""
+    paralelo).
+
+    FEAT-061 (pedido do usuário, 2026-12-11): a mesma linha guarda a
+    prioridade da fila - "RI" ou "MIP" passam na frente da outra; vazio =
+    ordem de chegada. Fica até o Administrador desligar."""
+
+    FILA_RI = "RI"
+    FILA_MIP = "MIP"
+    FILA_PRIORITARIA_CHOICES = [("", "Nenhuma (ordem de chegada)"), (FILA_RI, "RI"), (FILA_MIP, "MIP")]
+
+    fila_prioritaria = models.CharField(
+        "Fila prioritária", max_length=3, choices=FILA_PRIORITARIA_CHOICES, blank=True, default="",
+    )
+    fila_prioritaria_por = models.ForeignKey(
+        "core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name="Prioridade definida por",
+    )
+    fila_prioritaria_em = models.DateTimeField("Prioridade definida em", null=True, blank=True)
+
+    @classmethod
+    def configuracao(cls):
+        return cls.objects.get_or_create(pk=1)[0]
 
     class Meta:
         verbose_name = "Trava da fila do RPA EACE"

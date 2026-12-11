@@ -5,6 +5,11 @@ from . import api_envio_financeiro, api_nfs_canceladas, views, views_fila_tv, vi
 urlpatterns = [
     path("inep/", views.grid_inep_view, name="grid_inep"),
     path("fila-rpa-eace/", views.fila_rpa_eace_view, name="fila_rpa_eace"),
+    path("fila-rpa-eace/prioridade/", views.fila_rpa_eace_prioridade_view, name="fila_rpa_eace_prioridade"),
+    path(
+        "fila-rpa-eace/<str:tipo>/<int:pk>/priorizar/", views.fila_rpa_eace_priorizar_view,
+        name="fila_rpa_eace_priorizar",
+    ),
     path("fila-tv/<str:token>/", views_fila_tv.fila_tv_view, name="fila_tv"),
     path("fila-tv/<str:token>/conteudo/", views_fila_tv.fila_tv_conteudo_view, name="fila_tv_conteudo"),
     path("fila-tv/<str:token>/planilha/", views_fila_tv.fila_tv_planilha_view, name="fila_tv_planilha"),

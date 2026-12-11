@@ -28,6 +28,7 @@ from apps.core.email_tracking import (
     montar_codigo_rastreio,
     montar_codigo_rastreio_complementar,
 )
+from apps.core.models import TravaFilaRpaEace
 from apps.escolas.models import Escola, LogRpaEaceMip
 from apps.escolas.rpa_mip_lote import logs_mip_para_fila
 
@@ -855,13 +856,13 @@ def _posicoes_na_fila():
     """RN-058: posição (1-based) de cada log "Na fila" - a fila é única
     para todo o sistema, não por RI, então a posição também precisa ser
     calculada contra todos os logs "Na fila" que existirem, não só os
-    deste RI."""
-    ids_em_ordem = list(
-        LogRpaEace.objects.filter(resultado=LogRpaEace.NA_FILA)
-        .order_by("enfileirado_em")
-        .values_list("pk", flat=True)
-    )
-    return {pk: posicao for posicao, pk in enumerate(ids_em_ordem, start=1)}
+    deste RI.
+
+    FEAT-061: mesma ordem em que os robôs pegam (prioridade individual,
+    fila prioritária, ordem de chegada), contando RI e MIP juntos."""
+    from .fila_rpa_eace import RI, posicoes_na_fila
+
+    return {pk: posicao for (tipo, pk), posicao in posicoes_na_fila().items() if tipo == RI}
 
 
 def _rotular_documentos_pdf(documentos_pdf):
@@ -1516,23 +1517,29 @@ def fila_rpa_eace_view(request):
                 default=Value(2),
                 output_field=IntegerField(),
             )
-        ).order_by("prioridade", "enfileirado_em", "criado_em")
+        ).order_by("prioridade", "-prioritario", "enfileirado_em", "criado_em")
     elif status_filtro in (LogRpaEace.SUCESSO, LogRpaEace.ATENCAO, LogRpaEace.ERRO):
         qs = qs.order_by("-executado_em", "-criado_em")
     else:
-        qs = qs.order_by("enfileirado_em", "criado_em")
+        qs = qs.order_by("-prioritario", "enfileirado_em", "criado_em")
 
     paginator = Paginator(qs, 10)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    posicoes = _posicoes_na_fila()
+    from .fila_rpa_eace import MIP, RI, posicoes_na_fila
+
+    posicoes = posicoes_na_fila()
     for log in page_obj:
         if log.resultado == LogRpaEace.NA_FILA:
-            log.posicao_na_fila = posicoes.get(log.pk)
+            log.posicao_na_fila = posicoes.get((RI, log.pk))
 
     page_mip = Paginator(
         logs_mip_para_fila(status_filtro, inep_filtro, data_processamento_filtro), 10
     ).get_page(request.GET.get("page_mip"))
+    for log in page_mip:
+        if log.resultado == LogRpaEaceMip.NA_FILA:
+            log.posicao_na_fila = posicoes.get((MIP, log.pk))
+    configuracao_fila = TravaFilaRpaEace.configuracao()
     # NFs do BDO (2026-11-13): mesmo worker; o BDO nao e por INEP (o filtro de INEP nao se aplica)
     from apps.escolas.leitura_eace_bdo import mensagem_motivo_bdo
     from apps.escolas.models import NotaFiscalBdo
@@ -1557,6 +1564,9 @@ def fila_rpa_eace_view(request):
             # filtros, paginação própria (`?page_mip=`); totais somam os 2.
             "page_mip": page_mip,
             "page_bdo": page_bdo,
+            # FEAT-061: prioridade da fila (só o Administrador altera).
+            "configuracao_fila": configuracao_fila,
+            "fila_prioritaria_opcoes": TravaFilaRpaEace.FILA_PRIORITARIA_CHOICES,
             # Painel para TV (pedido do usuário, 2026-11-11) - botão só
             # aparece com FILA_TV_TOKEN configurado.
             "fila_tv_url": (
@@ -1570,6 +1580,74 @@ def fila_rpa_eace_view(request):
             + NotaFiscalBdo.objects.filter(situacao=NotaFiscalBdo.PROCESSANDO).count(),
         },
     )
+
+
+@login_required
+@require_POST
+def fila_rpa_eace_prioridade_view(request):
+    """FEAT-061: define a fila prioritária ("RI", "MIP" ou nenhuma). Só o
+    Administrador. Vale até alguém desligar (pedido do usuário)."""
+    if not request.user.is_administrador:
+        return HttpResponseForbidden("Somente Administrador pode alterar a prioridade da fila.")
+    fila = (request.POST.get("fila_prioritaria") or "").strip()
+    if fila not in dict(TravaFilaRpaEace.FILA_PRIORITARIA_CHOICES):
+        messages.error(request, "Fila inválida.")
+        return redirect("fila_rpa_eace")
+    configuracao = TravaFilaRpaEace.configuracao()
+    anterior = configuracao.get_fila_prioritaria_display()
+    configuracao.fila_prioritaria = fila
+    configuracao.fila_prioritaria_por = request.user
+    configuracao.fila_prioritaria_em = timezone.now()
+    configuracao.save(update_fields=["fila_prioritaria", "fila_prioritaria_por", "fila_prioritaria_em"])
+    auditar(
+        request.user, Auditoria.ALTERACAO_CAMPO, entidade="FilaRpaEace", entidade_id=configuracao.pk,
+        campo="Fila prioritária", valor_anterior=anterior, valor_novo=configuracao.get_fila_prioritaria_display(),
+    )
+    if fila:
+        messages.success(request, f"Prioridade da fila: {fila} passa na frente (prioridade individual continua valendo mais).")
+    else:
+        messages.success(request, "Prioridade da fila desligada: a fila volta para a ordem de chegada.")
+    return redirect("fila_rpa_eace")
+
+
+@login_required
+@require_POST
+def fila_rpa_eace_priorizar_view(request, tipo, pk):
+    """FEAT-061: marca/desmarca um processo "Na fila" como prioritário
+    (passa na frente de tudo, inclusive da fila prioritária). Só o
+    Administrador; quem já está "Processando" não é interrompido."""
+    from .fila_rpa_eace import MIP, RI
+
+    if not request.user.is_administrador:
+        return HttpResponseForbidden("Somente Administrador pode priorizar processos da fila.")
+    modelo = {RI: LogRpaEace, MIP: LogRpaEaceMip}.get(tipo)
+    if modelo is None:
+        raise Http404
+    log = get_object_or_404(modelo, pk=pk)
+    if log.resultado != modelo.NA_FILA:
+        messages.error(request, 'Só dá para priorizar um processo que está "Na fila".')
+        return redirect("fila_rpa_eace")
+    priorizar = request.POST.get("prioritario") == "1"
+    log.prioritario = priorizar
+    log.priorizado_por = request.user if priorizar else None
+    log.priorizado_em = timezone.now() if priorizar else None
+    log.save(update_fields=["prioritario", "priorizado_por", "priorizado_em"])
+    rotulo = f"{tipo} #{log.pk}"
+    if tipo == RI:
+        # Linha do tempo do RI + auditoria (`_registrar_log_campo` faz as 2).
+        _registrar_log_campo(
+            log.ri, request.user, f"RPA EACE (Nota Fiscal #{log.pk})", "",
+            "Prioridade na fila" if priorizar else "Prioridade na fila retirada",
+        )
+    else:
+        auditar(
+            request.user, Auditoria.ALTERACAO_CAMPO, entidade="FilaRpaEace", entidade_id=log.pk,
+            campo=f"Prioridade ({rotulo})", valor_anterior="", valor_novo="Sim" if priorizar else "Não",
+        )
+    messages.success(
+        request, f"{rotulo} {'vai na frente da fila' if priorizar else 'voltou para a ordem normal da fila'}.",
+    )
+    return redirect("fila_rpa_eace")
 
 
 @login_required

@@ -206,6 +206,7 @@ class Ri(models.Model):
         # para cobrir qualquer caminho que grave o status, sem depender de
         # cada chamador lembrar do handoff.
         status_mip_destino = None
+        criando = self._state.adding
         if self.status in (self.AGUARDANDO_VALIDACAO_EACE, self.FATURAMENTO_CONCLUIDO):
             status_mip_destino = self.status
             self.status = self.FATURAMENTO_RI_CONCLUIDO
@@ -223,8 +224,20 @@ class Ri(models.Model):
         else:
             return
         if escola.status_mip != novo_status_mip:
+            anterior = escola.get_status_mip_display() or "Sem status (MIP)"
             escola.status_mip = novo_status_mip
             escola.save(update_fields=["status_mip"])
+            # Pedido do usuário (2026-12-11): a entrada no MIP pelo RI
+            # concluído também vai para o histórico do RI (sem autor: o
+            # save() não sabe quem fez; a troca de status do RI, logo antes,
+            # já registra o usuário). Só para RI que já existia: na criação
+            # (importação, comandos) não há troca de status a registrar.
+            if criando:
+                return
+            RiHistorico.objects.create(
+                ri=self, tipo=RiHistorico.LOG_CAMPO, campo="Status (MIP)",
+                valor_anterior=anterior, valor_novo=escola.get_status_mip_display(),
+            )
 
 
 class KitPadrao(models.Model):
@@ -801,6 +814,14 @@ class LogRpaEace(models.Model):
         "core.RoboRpaEace", on_delete=models.PROTECT, null=True, blank=True,
         related_name="+", verbose_name="Robô",
     )
+    # FEAT-061 (pedido do usuário, 2026-12-11): prioridade individual -
+    # passa na frente da fila inteira, inclusive da fila priorizada.
+    prioritario = models.BooleanField("Prioritário", default=False)
+    priorizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", verbose_name="Priorizado por",
+    )
+    priorizado_em = models.DateTimeField("Priorizado em", null=True, blank=True)
     criado_em = models.DateTimeField("Criado em", auto_now_add=True)
     cancelamento_eace = _fk_cancelamento_eace()
 

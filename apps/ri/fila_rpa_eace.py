@@ -105,23 +105,55 @@ def _osps_ocupadas() -> set[str]:
     return ocupadas
 
 
-def _candidatos():
-    """Itens "Na fila" de RI e MIP em ordem de chegada (`enfileirado_em`;
-    no empate o RI vem antes - mesmo critério do worker único anterior)."""
+def chave_de_ordem(tipo, log, fila_prioritaria=""):
+    """FEAT-061 (pedido do usuário, 2026-12-11): ordem da fila.
+
+    1. Processo marcado como prioritário (prioridade individual) - vale
+       mais que a prioridade da fila;
+    2. itens da fila prioritária ("RI" ou "MIP"), quando houver uma;
+    3. ordem de chegada (`enfileirado_em`; no empate o RI vem antes - mesmo
+       critério do worker único anterior)."""
+    return (
+        0 if log.prioritario else 1,
+        0 if fila_prioritaria and tipo == fila_prioritaria else 1,
+        log.enfileirado_em or log.criado_em,
+        0 if tipo == RI else 1,
+        log.pk,
+    )
+
+
+def _itens_na_fila(fila_prioritaria):
+    # Prioritários primeiro também na consulta, para nunca ficarem de fora
+    # do limite de candidatos.
     ris = (
         LogRpaEace.objects.filter(resultado=LogRpaEace.NA_FILA)
         .select_related("ri__escola")
-        .order_by("enfileirado_em", "id")[:LIMITE_CANDIDATOS]
+        .order_by("-prioritario", "enfileirado_em", "id")[:LIMITE_CANDIDATOS]
     )
     mips = (
         LogRpaEaceMip.objects.filter(resultado=LogRpaEaceMip.NA_FILA)
         .prefetch_related("lote__escolas")
-        .order_by("enfileirado_em", "id")[:LIMITE_CANDIDATOS]
+        .order_by("-prioritario", "enfileirado_em", "id")[:LIMITE_CANDIDATOS]
     )
-    itens = [((log.enfileirado_em or log.criado_em), 0, log.pk, RI, log) for log in ris]
-    itens += [((log.enfileirado_em or log.criado_em), 1, log.pk, MIP, log) for log in mips]
-    itens.sort(key=lambda item: item[:3])
-    for _, _, _, tipo, log in itens:
+    itens = [(RI, log) for log in ris] + [(MIP, log) for log in mips]
+    itens.sort(key=lambda item: chave_de_ordem(item[0], item[1], fila_prioritaria))
+    return itens
+
+
+def posicoes_na_fila():
+    """Posição (1-based) de cada item "Na fila" na ordem em que os robôs vão
+    pegar, RI e MIP juntos: `{(tipo, pk): posição}`. Não conta os pulos por
+    INEP/OSP ocupado (decididos só na hora da reserva)."""
+    fila_prioritaria = TravaFilaRpaEace.configuracao().fila_prioritaria
+    return {
+        (tipo, log.pk): posicao
+        for posicao, (tipo, log) in enumerate(_itens_na_fila(fila_prioritaria), start=1)
+    }
+
+
+def _candidatos(fila_prioritaria=""):
+    """Itens "Na fila" de RI e MIP na ordem de `chave_de_ordem`."""
+    for tipo, log in _itens_na_fila(fila_prioritaria):
         if tipo == RI:
             yield tipo, log, {log.ri.escola.inep}
         else:
@@ -129,14 +161,17 @@ def _candidatos():
 
 
 def reservar_proximo_envio(robo: RoboRpaEace | None):
-    """Marca "Processando" (com o robô) o envio mais antigo da fila cujo
-    INEP/LOTE/OSP não esteja com outro robô. Devolve `(tipo, log)` ou `None`
-    se não houver nada livre."""
+    """Marca "Processando" (com o robô) o primeiro envio da fila (ordem de
+    `chave_de_ordem`) cujo INEP/LOTE/OSP não esteja com outro robô. O que já
+    está "Processando" nunca é interrompido: a prioridade vale para a
+    próxima reserva. Devolve `(tipo, log)` ou `None` se não houver nada
+    livre."""
     with transaction.atomic():
         TravaFilaRpaEace.objects.select_for_update().get_or_create(pk=1)
+        fila_prioritaria = TravaFilaRpaEace.objects.values_list("fila_prioritaria", flat=True).get(pk=1)
         ineps_ocupados, lotes_ocupados = _ineps_ocupados()
         osps_ocupadas = _osps_ocupadas()
-        candidatos = list(_candidatos())
+        candidatos = list(_candidatos(fila_prioritaria))
         osps_ri = _osps_por_ri(log.ri_id for tipo, log, _ in candidatos if tipo == RI)
         for tipo, log, ineps in candidatos:
             if ineps & ineps_ocupados:

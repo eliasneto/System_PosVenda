@@ -89,6 +89,38 @@ lista inteira de logs.
     {% endif %}
 </form>
 
+<!-- FEAT-061 (pedido do usuário, 2026-12-11): prioridade da fila. Ordem
+     dos robôs: processo prioritário > fila prioritária > ordem de chegada.
+     Só o Administrador altera; quem está "Processando" não é interrompido. -->
+<div class="bg-white dark:bg-gray-900 p-4 rounded-[2rem] border border-gray-100 dark:border-gray-800 shadow-sm mb-8 flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+    <div>
+        <p class="text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider">Prioridade da fila</p>
+        <p class="text-sm font-black uppercase text-gray-800 dark:text-gray-100 mt-1">
+            {% if configuracao_fila.fila_prioritaria %}
+            <span class="text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md">{{ configuracao_fila.fila_prioritaria }} primeiro</span>
+            {% else %}
+            Nenhuma — ordem de chegada
+            {% endif %}
+        </p>
+        <p class="text-[10px] font-bold text-gray-400 dark:text-gray-500 mt-1">
+            Processo marcado como prioritário passa na frente de tudo; depois vem a fila prioritária; o resto segue a ordem de chegada.
+            {% if configuracao_fila.fila_prioritaria and configuracao_fila.fila_prioritaria_por %}Definida por {{ configuracao_fila.fila_prioritaria_por.get_full_name|default:configuracao_fila.fila_prioritaria_por.username }} em {{ configuracao_fila.fila_prioritaria_em|date:"d/m/Y H:i" }}.{% endif %}
+        </p>
+    </div>
+    {% if request.user.is_administrador %}
+    <form method="POST" action="{% url 'fila_rpa_eace_prioridade' %}" class="flex gap-2 items-center">
+        {% csrf_token %}
+        <select name="fila_prioritaria" aria-label="Fila prioritária"
+                class="px-4 py-3 bg-gray-50 dark:bg-gray-800 border-none rounded-2xl outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer font-bold text-xs text-gray-600 dark:text-gray-300 uppercase">
+            {% for valor, rotulo in fila_prioritaria_opcoes %}
+            <option value="{{ valor }}" {% if valor == configuracao_fila.fila_prioritaria %}selected{% endif %}>{% if valor %}{{ rotulo }} primeiro{% else %}{{ rotulo }}{% endif %}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="px-5 py-3 bg-pv-black text-pv-yellow font-black uppercase italic text-xs rounded-2xl hover:bg-gray-800 transition shadow">Salvar</button>
+    </form>
+    {% endif %}
+</div>
+
 <!-- Pedido do usuário (2026-11-11): a barra de progresso só mudava com
      F5. A cada 10 s o HTMX busca a própria página (mesmos filtros e
      página, `request.get_full_path`) e troca só as tabelas
@@ -120,6 +152,7 @@ lista inteira de logs.
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-500 animate-pulse whitespace-nowrap">⚙ Processando</span>
                         {% elif log.resultado == 'na_fila' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-blue-600 text-blue-700 dark:text-blue-400 dark:border-blue-500 whitespace-nowrap">⏳ Na fila</span>
+                        {% if log.prioritario %}<span class="block mt-1 text-[10px] font-black uppercase text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md w-max">★ Prioritário</span>{% endif %}
                         {% elif log.resultado == 'sucesso' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-green-600 text-green-700 dark:text-green-400 dark:border-green-500 whitespace-nowrap">✓ Processado</span>
                         {% elif log.resultado == 'atencao' %}
@@ -163,6 +196,9 @@ lista inteira de logs.
                         <a href="{% url 'ri_detail' inep=log.ri.escola.inep %}" class="text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 hover:text-pv-yellow transition whitespace-nowrap">
                             Ver RI →
                         </a>
+                        {% if log.resultado == 'na_fila' and request.user.is_administrador %}
+                        {% include "ri/_fila_botao_prioridade.html" with tipo="RI" %}
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}
@@ -239,6 +275,7 @@ lista inteira de logs.
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-500 animate-pulse whitespace-nowrap">⚙ Processando</span>
                         {% elif log.resultado == 'na_fila' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-blue-600 text-blue-700 dark:text-blue-400 dark:border-blue-500 whitespace-nowrap">⏳ Na fila</span>
+                        {% if log.prioritario %}<span class="block mt-1 text-[10px] font-black uppercase text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md w-max">★ Prioritário</span>{% endif %}
                         {% elif log.resultado == 'sucesso' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-green-600 text-green-700 dark:text-green-400 dark:border-green-500 whitespace-nowrap">✓ Processado</span>
                         {% elif log.resultado == 'atencao' %}
@@ -262,7 +299,7 @@ lista inteira de logs.
                             {% if log.robo %}<span class="text-gray-400 dark:text-gray-500">{{ log.robo.nome }}</span>{% endif %}
                         </div>
                         {% elif log.resultado == 'na_fila' %}
-                        Aguardando a vez{% if log.motivo_erro %} (reprocessando: {{ log.motivo_erro_legivel }}){% endif %}
+                        {% if log.posicao_na_fila == 1 %}Próxima a ser processada{% elif log.posicao_na_fila %}Posição {{ log.posicao_na_fila }} na fila{% else %}Aguardando a vez{% endif %}{% if log.motivo_erro %} (reprocessando: {{ log.motivo_erro_legivel }}){% endif %}
                         {% elif log.resultado == 'sucesso' %}
                         Pedido {{ log.pedido|default:"—" }} — R$ {{ log.valor_portal|default:"—" }}
                         {% elif log.resultado == 'atencao' %}
@@ -280,6 +317,9 @@ lista inteira de logs.
                         <a href="{% url 'mip_lote_inep' %}?estado={{ log.lote.estado|urlencode }}&municipio={{ log.lote.municipio|urlencode }}" class="text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 hover:text-pv-yellow transition whitespace-nowrap">
                             Ver LOTE →
                         </a>
+                        {% if log.resultado == 'na_fila' and request.user.is_administrador %}
+                        {% include "ri/_fila_botao_prioridade.html" with tipo="MIP" %}
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}

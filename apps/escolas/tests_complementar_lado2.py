@@ -169,6 +169,16 @@ class SomarComplementarLado2Tests(TestCase):
         self.complementar.refresh_from_db()
         self.assertIsNone(self.complementar.somado_lado2_em)
 
+    def test_ri_concluido_registra_a_entrada_no_mip_no_historico(self):
+        escola = Escola.objects.create(inep="22223333", nome="Escola Entra no MIP", lote=9)
+        ri = Ri.objects.create(escola=escola, status=Ri.AGUARDANDO_ANEXO_PORTAL_EACE)
+        ri.status = Ri.FATURAMENTO_RI_CONCLUIDO
+        ri.save()
+        log = RiHistorico.objects.get(ri=ri, campo="Status (MIP)")
+        self.assertEqual((log.valor_anterior, log.valor_novo), ("Sem status (MIP)", "Aguardando Validação EACE"))
+        ri.save()  # salvar de novo não duplica
+        self.assertEqual(RiHistorico.objects.filter(ri=ri, campo="Status (MIP)").count(), 1)
+
     def test_complementar_de_outro_inep_da_404(self):
         outra = Escola.objects.create(inep="11112222", nome="Outra", lote=9)
         self.client.force_login(self.analista)

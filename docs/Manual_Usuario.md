@@ -323,6 +323,26 @@ A tela mostra a fila do robô que anexa as Notas Fiscais no portal EACE, do RI e
 
 O botão **Modo TV** abre um painel da fila para deixar numa televisão (abre sem precisar entrar no sistema; copie o endereço da nova aba).
 
+## Como dar prioridade na fila do robô (MIP primeiro ou um processo urgente)
+
+Só o Administrador pode mudar a prioridade, em **Projeto › Fila**.
+
+**Para colocar uma fila inteira na frente:**
+1. No card **Prioridade da fila**, escolha **MIP primeiro** ou **RI primeiro** e clique em **Salvar**.
+2. Os robôs passam a pegar primeiro os itens dessa fila. Quando ela fica vazia, pegam os outros normalmente. Se chegar item novo dela, ele volta a passar na frente.
+3. A prioridade fica ligada até alguém escolher **Nenhuma (ordem de chegada)** e salvar.
+
+**Para colocar um processo urgente na frente de tudo:**
+1. Na linha do processo que está **Na fila**, clique em **★ Priorizar**. Ele ganha o selo **★ Prioritário** e passa na frente de tudo, inclusive da fila priorizada.
+2. Quando ele termina, a fila priorizada volta a ter a vez.
+3. Para desfazer, clique em **Tirar prioridade**.
+
+**O que saber:**
+- O que já está **Processando** não é interrompido: a prioridade vale para o próximo item que cada robô pegar.
+- Se o processo prioritário for de um INEP que já está com outro robô, ele espera esse robô terminar, e o robô pega o próximo da fila.
+- A coluna **Detalhe** mostra a posição de cada item ("Posição N na fila") já na ordem da prioridade.
+- Sem nenhuma prioridade, a fila segue a ordem de chegada, como sempre.
+
 ## Como acompanhar o processo MIP de um INEP
 
 Caminho: **Projeto › MIP**.

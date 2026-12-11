@@ -4031,9 +4031,37 @@ INEP por vez (sem soma em lote, por decisão do usuário).
 
 **Status:** Ativa.
 
+### RN-114 — Prioridade na fila do RPA EACE
+
+**Descrição:** Pedido do usuário (2026-12-11). Emenda a ordem de chegada
+da RN-058/RN-112. O próximo item que um robô pega segue esta ordem:
+
+1. Processo marcado como prioritário (prioridade individual). Vale mais
+   que a prioridade da fila; entre vários prioritários, vale a ordem de
+   chegada.
+2. Itens da fila prioritária ("RI primeiro" ou "MIP primeiro"), quando
+   houver uma.
+3. Ordem de chegada; no empate, o RI vem antes.
+
+**Critérios:**
+- Só o Administrador define a fila prioritária e prioriza ou tira a
+  prioridade de um processo.
+- A fila prioritária fica ligada até alguém desligar. Sem itens dela na
+  fila, os robôs pegam os outros normalmente.
+- Só processo "Na fila" pode ser priorizado. O que está "Processando" nunca
+  é interrompido; a prioridade vale para a próxima escolha.
+- As travas de 1 robô por INEP, LOTE e OSP continuam valendo: se o
+  prioritário estiver travado, o robô pega o próximo livre.
+- O BDO continua sendo processado só quando não há RI nem MIP na fila.
+
+**Features relacionadas:** FEAT-061.
+
+**Status:** Ativa.
+
 ## Histórico de Alterações
 | Data | Regra | Alteração |
 |---|---|---|
+| 2026-12-11 | RN-114 criada | Usuário pediu prioridade na fila do robô: fila inteira (RI ou MIP) e processo individual, que vale mais que a fila; só Administrador; a fila prioritária fica até desligar |
 | 2026-12-11 | RN-113 criada | Usuário pediu para o Lado 2 do MIP poder somar o complementar (INEP 35285997: KIT 9 → KIT 14 no C1, diferença de R$ 7.607,55 contra a planilha do MIP) |
 | 2026-11-11 | RN-057 emendada: NF já enviada no portal vira "Atenção" (não "Erro") e conta para o avanço do RI | Usuário: "se a NF já está lá, não deveria ser erro, apenas atenção" (Logs 1947 e 1795) |
 | 2026-11-11 | RN-058 emendada: nova tentativa automática mantém o lugar na fila | Fila de 385 itens no servidor; tentativas com "Enviar notas" falhando deixavam a nota anexada e "Pendente" no portal até voltar a vez |

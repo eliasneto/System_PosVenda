@@ -428,7 +428,7 @@ def logs_mip_para_fila(status_filtro: str, inep_filtro: str = "", data_processam
                 default=Value(2),
                 output_field=IntegerField(),
             )
-        ).order_by("prioridade", "enfileirado_em")
+        ).order_by("prioridade", "-prioritario", "enfileirado_em")
     if status_filtro in (LogRpaEaceMip.SUCESSO, LogRpaEaceMip.ATENCAO, LogRpaEaceMip.ERRO):
         return qs.order_by("-executado_em", "-criado_em")
-    return qs.order_by("enfileirado_em")
+    return qs.order_by("-prioritario", "enfileirado_em")

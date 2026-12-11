@@ -1,0 +1,15 @@
+{% comment %}FEAT-061: botão de prioridade individual de um processo "Na fila" (só Administrador). Espera `log` e `tipo` ("RI"/"MIP").{% endcomment %}
+<form method="POST" action="{% url 'fila_rpa_eace_priorizar' tipo=tipo pk=log.pk %}" class="mt-1">
+    {% csrf_token %}
+    {% if log.prioritario %}
+    <input type="hidden" name="prioritario" value="0">
+    <button type="submit" class="text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 underline whitespace-nowrap" title="Volta para a ordem normal da fila">
+        Tirar prioridade
+    </button>
+    {% else %}
+    <input type="hidden" name="prioritario" value="1">
+    <button type="submit" class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 hover:text-pv-yellow whitespace-nowrap" title="Passa na frente da fila inteira, inclusive da fila prioritária">
+        ★ Priorizar
+    </button>
+    {% endif %}
+</form>

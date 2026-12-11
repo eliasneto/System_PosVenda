@@ -4436,9 +4436,46 @@ testes ok.
 
 ---
 
+### FEAT-061 — Prioridade na fila do RPA EACE (fila inteira e processo individual)
+
+**Descrição:** Pedido do usuário (2026-12-11). Exemplo do pedido: 4 RIs na
+fila; quando chega o MIP, ele passa na frente; um RI urgente pode passar
+na frente de tudo, e quando ele termina o MIP volta a ter a vez. Sem
+prioridade, a fila segue a ordem de entrada.
+**Tipo:** fullstack
+**Status:** 🔍 Aguardando QA
+**Prioridade:** Alta.
+**Critérios de aceite:**
+- Ordem dos robôs: processo prioritário, depois a fila prioritária (RI ou
+  MIP), depois a ordem de chegada. Entre prioritários vale a ordem de
+  chegada. ✅
+- Na tela Projeto > Fila, o card "Prioridade da fila" define Nenhuma, RI
+  primeiro ou MIP primeiro. A escolha fica até alguém desligar. ✅
+- Cada processo "Na fila" (RI e MIP) tem "★ Priorizar" e "Tirar
+  prioridade", com o selo "★ Prioritário". No RI, a mudança vai para o
+  histórico; nos dois tipos, para a auditoria. ✅
+- A posição mostrada ("Posição N na fila") segue a mesma ordem dos robôs,
+  agora também no MIP. ✅
+- Só o Administrador altera (403 para os demais). Quem está "Processando"
+  não é interrompido, e as travas de 1 robô por INEP/LOTE/OSP continuam
+  valendo. O BDO segue depois de RI e MIP, como antes. ✅
+**Regras relacionadas:** RN-114, RN-058, RN-112.
+**Dependências:** ADR-008, ADR-009.
+**Tipo de validação:** QA.
+**Entrega do Dev:** `TravaFilaRpaEace.fila_prioritaria` (core 0011),
+`prioritario`/`priorizado_por`/`priorizado_em` em `LogRpaEace` (ri 0053) e
+`LogRpaEaceMip` (escolas 0052); `chave_de_ordem`/`posicoes_na_fila` em
+`apps/ri/fila_rpa_eace.py`; views `fila_rpa_eace_prioridade_view` e
+`fila_rpa_eace_priorizar_view`; `fila_rpa_eace.html` +
+`_fila_botao_prioridade.html`. Testes em `apps/ri/tests_prioridade_fila.py` (14).
+**Pendência atual:** aguardando QA.
+
+---
+
 ## Histórico de Alterações
 | Data | Alteração |
 |---|---|
+| 2026-12-11 | FEAT-061: prioridade na fila do RPA EACE (fila RI/MIP e processo individual, só Administrador). Junto: a entrada do INEP no MIP quando o RI conclui passa a ir para o histórico do RI. Versão 1.10.0 |
 | 2026-12-11 | FEAT-060: somar o faturamento complementar ao Lado 2 (IXC) pela tela do MIP, manual por INEP, com prévia contra a planilha do MIP e opção de desfazer. Versão 1.9.0 |
 | 2026-12-09 | FEAT-059: histórico das Planilhas EACE importadas (nada é apagado; última enviada em uso; download e ligação com a linha do tempo do RI). Versão 1.8.0 |
 | 2026-11-30 | Sincronização do Relatório EACE (MIP) deixa de criar, alterar ou remover o Lado 3 de INEP com o MIP em "Processo Concluído" (mesmo com "Sobrepor"); presença e Cod Fornecedor continuam sendo gravados. Implementado pelo Dev (`sincronizar_relatorio_eace_mip_de_todas_as_escolas`, teste `test_mip_concluido_nunca_tem_o_lado3_alterado`), `🔍 Aguardando QA`, ainda não implantado. Na produção, o Lado 3 de 18 INEPs do lote 11 (TO), apagado pela sincronização de 10/11/2026, foi restaurado a partir do histórico do RI (36 itens, R$ 278.711,46; backup `backups/pre_restauracao_lado3_20261130_144028.sql.gz`) | Bug real achado pelo usuário no relatório da FEAT-058: 30 INEPs concluídos sem Lado 3; 18 perderam o Lado 3 na sincronização, 12 (8 SP, 4 DF) nunca tiveram e ficam pendentes de uma planilha da EACE. RN pendente de formalização pelo Orquestrador |
