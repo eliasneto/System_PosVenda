@@ -26,7 +26,10 @@ LINHA_DADOS, LINHA_TOTAL, LINHA_OBSERVACAO = 8, 9, 13
 COLUNAS = "ABCDEFGHIJ"
 # Medições feitas fora do sistema antes dele (pedido do usuário, 2026-10-15):
 # a 05 do RE é a do Boletim 3657, então a próxima do RE é a 05.
-ULTIMA_MEDICAO_FORA_DO_SISTEMA = {BoletimBdo.TIPO_RE: 4}
+# RI (RN-115, 2026-12-11): a rede segue a mesma sequência do RE (06 = 3852,
+# 07 = 3937), mas o sistema gerou 01 e 02; as já geradas ficam como estão e
+# a próxima do RI sai 08.
+ULTIMA_MEDICAO_FORA_DO_SISTEMA = {BoletimBdo.TIPO_RE: 4, BoletimBdo.TIPO_RI: 7}
 
 
 class MedicaoBdoError(Exception):

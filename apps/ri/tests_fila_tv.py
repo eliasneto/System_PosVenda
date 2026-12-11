@@ -176,6 +176,28 @@ class FilaTvContagemTests(TestCase):
         self.assertEqual(ctx["erro_hoje"], 0)
         self.assertEqual(ctx["atencao_hoje"], 1)
 
+    def test_erro_do_mip_reenviado_sai_do_com_erro_hoje(self):
+        # 2026-12-11: o reenvio do LOTE cria outro envio; o erro antigo (LOTE-0560/0561) ficava contado até meia-noite
+        from apps.escolas.models import LogRpaEaceMip, Lote
+        from apps.ri.views_fila_tv import contexto_fila_tv
+
+        agora = timezone.now()
+        lote = Lote.objects.create(estado="MT", municipio="Rondonópolis")
+        outro = Lote.objects.create(estado="MT", municipio="Várzea Grande")
+
+        def envio(lote, nome, resultado):
+            return LogRpaEaceMip.objects.create(lote=lote, nome_nota_fiscal=nome, municipio=lote.municipio,
+                                                resultado=resultado, executado_em=agora, enfileirado_em=agora)
+
+        envio(lote, "nf1.pdf", LogRpaEaceMip.ERRO)
+        envio(lote, "nf2.pdf", LogRpaEaceMip.ERRO)  # outra NF do mesmo LOTE: não é reenvio da nf1
+        envio(outro, "nf1.pdf", LogRpaEaceMip.ERRO)
+        self.assertEqual(contexto_fila_tv()["erro_hoje"], 3)
+        envio(lote, "nf1.pdf", LogRpaEaceMip.NA_FILA)  # reenviada: sai já na fila, como no RI e no BDO
+        self.assertEqual(contexto_fila_tv()["erro_hoje"], 2)
+        envio(lote, "nf2.pdf", LogRpaEaceMip.SUCESSO)
+        self.assertEqual(contexto_fila_tv()["erro_hoje"], 1)
+
 
 class PrevisaoFilaZerarTests(TestCase):
 

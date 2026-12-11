@@ -4473,11 +4473,39 @@ prioridade, a fila segue a ordem de entrada.
 `_fila_botao_prioridade.html`. Testes em `apps/ri/tests_prioridade_fila.py` (14).
 **Pendência atual:** aguardando QA.
 
+### FEAT-062 — Trava do tipo do Boletim BDO e numeração da Medição do RI
+
+**Descrição:** Pedido do usuário (2026-12-11). Em outubro/2026 o Boletim
+3851 (RE) entrou como RI e o 3852 (RI) como RE. O passado fica como está;
+a correção evita que se repita.
+**Tipo:** backend
+**Status:** 🔍 Aguardando QA
+**Prioridade:** Média.
+**Critérios de aceite:**
+- Importar uma FR cujos valores indicam claramente o outro tipo é recusado
+  com "O Boletim XXXX parece ser RI, não RE ...", sem gravar nada. ✅
+- Sem indício claro, vale o tipo escolhido na tela. ✅
+- Com as FR reais da rede: 3851 → RE (261/285), 3852 → RI (285/285),
+  3936 → RE (296/325), 3937 → RI (332/332). ✅
+- A próxima Medição do RI sai 08; as já geradas não mudam. ✅
+**Regras relacionadas:** RN-115.
+**Tipo de validação:** QA.
+**Entrega do Dev:** `tipo_pelos_valores` e `conferir_tipo_boletins` em
+`apps/escolas/bdo.py` (chamada em `importar_planilha_bdo`);
+`ULTIMA_MEDICAO_FORA_DO_SISTEMA[RI] = 7` em `apps/escolas/medicao_bdo.py`.
+Testes `ConferirTipoBoletimTests` (5) em `apps/escolas/tests_bdo.py`.
+Auditoria do caso: `docs_gerenciador_pos_venda/auditoria/2026-12-11_bdo_outubro_tipo_trocado.md`.
+**Pendência atual:** aguardando QA.
+
 ---
 
 ## Histórico de Alterações
 | Data | Alteração |
 |---|---|
+| 2026-12-11 | FEAT-062: a importação da FR do BDO recusa o tipo (RE/RI) quando os valores mostram claramente o outro, e a Medição do RI segue a numeração da rede (próxima 08). Outubro/2026 (3851 e 3852 trocados) fica como está, registrado em `auditoria/2026-12-11_bdo_outubro_tipo_trocado.md`. Versão 1.12.0 (inclui a 1.11.1), **não implantada** |
+| 2026-12-11 | BDO, "Enviar NFs do financeiro (.zip)": quadro "Enviando" com a porcentagem do envio do arquivo (antes a tela ficava minutos sem aviso com o .rar do RI do Boletim 3937, 332 NFs), aviso ao fechar a tela no meio e motivo em vermelho se o envio falhar. A view `bdo_nf_remessa_view` devolve `{"redirect"}` ao envio pela tela (XHR) e a mensagem aparece na tela seguinte; sem JavaScript o envio normal continua. Teste `test_envio_pela_tela_com_aviso_devolve_o_endereco_e_guarda_a_mensagem`. Versão 1.11.1, incorporada na 1.12.0 (**não implantada**: sobe junto com ela, pedido do usuário) |
+| 2026-12-11 | RPA do BDO: o grid de BDOs do portal demora a preencher com o Boletim de 325 NFs e o robô lia as linhas em branco (28 de ~350 envios em `pedido_nao_encontrado` com o Boletim no portal). `rpa_bdo.aguardar_pedido_no_grid` relê o grid a cada 2 s, rolando até o fim, por até 60 s; com o grid pronto segue na hora. Rolagem dos cards dos municípios conferida nos logs (325/332 cards carregados), sem mudança. Testes `AguardarPedidoNoGridTests` (3). Entra na 1.12.0, **não implantada** |
+| 2026-12-11 | TV da fila, card "Com erro hoje": o erro do MIP já reenviado sai da contagem (o reenvio do LOTE cria outro `LogRpaEaceMip` da mesma NF e o erro antigo ficava contado até a meia-noite, ex.: LOTE-0560 e LOTE-0561 reenviados com sucesso). Reenvio = envio posterior do mesmo LOTE com a mesma NF (ligação ou nome do arquivo); RI e BDO já reaproveitavam o registro. Teste `test_erro_do_mip_reenviado_sai_do_com_erro_hoje`. Versão 1.11.1, incorporada na 1.12.0 (**não implantada**) |
 | 2026-12-11 | FEAT-061 ampliada: prioridade também para BDO RE e BDO RI (fila prioritária e NF individual; `NotaFiscalBdo.prioritario`, migrações core 0012 e escolas 0053). Versão 1.11.0 |
 | 2026-12-11 | FEAT-061: prioridade na fila do RPA EACE (fila RI/MIP e processo individual, só Administrador). Junto: a entrada do INEP no MIP quando o RI conclui passa a ir para o histórico do RI. Versão 1.10.0 |
 | 2026-12-11 | FEAT-060: somar o faturamento complementar ao Lado 2 (IXC) pela tela do MIP, manual por INEP, com prévia contra a planilha do MIP e opção de desfazer. Versão 1.9.0 |

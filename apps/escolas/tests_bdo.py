@@ -144,6 +144,61 @@ class ImportarPlanilhaBdoTests(TestCase):
         self.assertEqual(InepBdo.objects.count(), 9)
 
 
+class ConferirTipoBoletimTests(TestCase):
+    """RN-115: em out/2026 o 3851 (RE) entrou como RI e o 3852 (RI) como RE.
+    O "Valor serviços" da planilha mostra o tipo: no RI é a manutenção do LPU
+    no Lote de cada INEP; no RE, a soma das assinaturas RE das escolas."""
+
+    def setUp(self):
+        KitPadrao.objects.create(descricao="Manutenção de Rede Interna (serviços)", lote=9,
+                                 unidade="Escola/Mês", valor_servico=Decimal("380.38"))
+        KitPadrao.objects.create(descricao="Manutenção de Rede Interna (serviços)", lote=11,
+                                 unidade="Escola/Mês", valor_servico=Decimal("365.62"))
+        Escola.objects.create(inep="35000001", nome="A", lote=9, valor_assinatura_re=Decimal("360.00"))
+        Escola.objects.create(inep="35000002", nome="B", lote=9, valor_assinatura_re=Decimal("700.00"))
+        Escola.objects.create(inep="17000001", nome="C", lote=11, valor_assinatura_re=Decimal("460.00"))
+
+    def _boletim(self, numero, servicos):
+        linhas = [
+            _linha(numero, "AMERICANA", "SP", "1,00", "35000001, 35000002", servicos=servicos[0]),
+            _linha(numero, "SITIO NOVO DO TOCANTINS", "TO", "1,00", "17000001", servicos=servicos[1]),
+        ]
+        return ler_planilha_bdo(_planilha(linhas))
+
+    def test_planilha_de_ri_importada_como_re_e_recusada(self):
+        with self.assertRaisesMessage(PlanilhaBdoError, "O Boletim 3852 parece ser RI, não RE: em 2 de 2"):
+            importar_planilha_bdo(self._boletim("3852", ("760,76", "365,62")), "RE", "FR_3852.xlsx", None)
+        self.assertFalse(BoletimBdo.objects.exists())
+
+    def test_planilha_de_re_importada_como_ri_e_recusada(self):
+        with self.assertRaisesMessage(PlanilhaBdoError, "O Boletim 3851 parece ser RE, não RI"):
+            importar_planilha_bdo(self._boletim("3851", ("1.060,00", "460,00")), "RI", "FR_3851.xlsx", None)
+        self.assertFalse(BoletimBdo.objects.exists())
+
+    def test_tipo_certo_e_importado(self):
+        importar_planilha_bdo(self._boletim("3851", ("1.060,00", "460,00")), "RE", "FR_3851.xlsx", None)
+        importar_planilha_bdo(self._boletim("3852", ("760,76", "365,62")), "RI", "FR_3852.xlsx", None)
+        self.assertEqual(dict(BoletimBdo.objects.values_list("numero", "tipo")), {"3851": "RE", "3852": "RI"})
+
+    def test_sem_indicio_claro_aceita_o_tipo_escolhido(self):
+        """Valores que não batem com nenhum dos dois, ou que batem com os dois, não travam."""
+        importar_planilha_bdo(self._boletim("3900", ("1.060,00", "365,62")), "RI", "FR_3900.xlsx", None)
+        importar_planilha_bdo(self._boletim("3901", ("1,00", "2,00")), "RE", "FR_3901.xlsx", None)
+        self.assertEqual(BoletimBdo.objects.count(), 2)
+
+    def test_tela_mostra_o_aviso(self):
+        admin = User.objects.create_user(
+            username="adm-rn115", password="senha-teste-123", perfil=User.PERFIL_ADMINISTRADOR,
+        )
+        self.client.force_login(admin)
+        linhas = [_linha("3852", "AMERICANA", "SP", "1,00", "35000001, 35000002", servicos="760,76")]
+        resp = self.client.post(
+            reverse("relatorio_bdo"), {"tipo": "RE", "mes_referencia": "2026-10", "arquivo": _planilha(linhas)}, follow=True,
+        )
+        self.assertContains(resp, "parece ser RI, não RE")
+        self.assertFalse(BoletimBdo.objects.exists())
+
+
 class DiasProporcionaisTests(TestCase):
     def test_conta_ate_o_dia_30_sem_o_dia_da_ativacao(self):
         self.assertEqual(dias_proporcionais(datetime.date(2026, 9, 15)), 15)
@@ -1514,8 +1569,8 @@ class MedicaoBdoTests(TestCase):
         self._gerar(boletim="4000")
         self._gerar(boletim="4002")
         self.assertEqual(
-            dict(MedicaoBdo.objects.values_list("boletim__numero", "numero")), {"4000": 5, "4001": 6, "4002": 1},
-        )
+            dict(MedicaoBdo.objects.values_list("boletim__numero", "numero")), {"4000": 5, "4001": 6, "4002": 8},
+        )  # RN-115: o RI segue a numeração da rede, a próxima é a 08
         self.assertEqual(MedicaoBdo.objects.get(boletim__numero="4000").gerada_por, self.analista)
 
     def test_medicao_guarda_o_resumo_e_o_recebiveis_avisa_que_ja_foi_gerada(self):

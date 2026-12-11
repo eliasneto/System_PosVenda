@@ -4062,9 +4062,35 @@ da RN-058/RN-112. O próximo item que um robô pega segue esta ordem:
 
 **Status:** Ativa.
 
+### RN-115 — Tipo do Boletim BDO conferido pelos valores e numeração da Medição do RI
+
+**Descrição:** Pedido do usuário (2026-12-11). Em outubro/2026 o Boletim
+3851 (RE) foi importado como RI e o 3852 (RI) como RE. A planilha FR não
+traz o tipo; ele era só o que se escolhia na tela. Registro completo do
+caso em `docs_gerenciador_pos_venda/auditoria/2026-12-11_bdo_outubro_tipo_trocado.md`.
+
+**Critérios:**
+- Na importação da FR_XXXX, cada município é comparado com os dois tipos:
+  RI = soma da "Manutenção de Rede Interna" do LPU (`KitPadrao`) no Lote de
+  cada INEP; RE = soma de `Escola.valor_assinatura_re` dos INEPs (tolerância
+  de R$ 0,05).
+- Se um tipo bate em metade ou mais dos municípios e o outro em nenhum, e o
+  tipo escolhido é o outro, a importação é recusada sem gravar nada.
+- Sem indício claro (nenhum bate, ou os dois batem), vale o tipo escolhido.
+- A Medição do RI segue a numeração da rede (mesma sequência do RE: 06 =
+  outubro, 07 = novembro). As já geradas (RI 01 = 3851, RI 02 = 3937) ficam
+  como estão (decisão do usuário); a próxima do RI sai 08.
+- Outubro/2026 não é corrigido no sistema (decisão do usuário: o mês já
+  passou e não houve reclamação).
+
+**Features relacionadas:** FEAT-062.
+
+**Status:** Ativa.
+
 ## Histórico de Alterações
 | Data | Regra | Alteração |
 |---|---|---|
+| 2026-12-11 | RN-115 criada | Usuário não conseguia salvar as NFs do R.E na pasta e a conferência achou o tipo trocado em outubro (3851 RE como RI, 3852 RI como RE); decisão: não corrigir o passado, travar a importação e alinhar a numeração da Medição do RI |
 | 2026-12-11 | RN-114 ampliada | Usuário apontou que faltava prioridade para BDO RE e BDO RI: entram como opção de fila prioritária e com prioridade individual por NF |
 | 2026-12-11 | RN-114 criada | Usuário pediu prioridade na fila do robô: fila inteira (RI ou MIP) e processo individual, que vale mais que a fila; só Administrador; a fila prioritária fica até desligar |
 | 2026-12-11 | RN-113 criada | Usuário pediu para o Lado 2 do MIP poder somar o complementar (INEP 35285997: KIT 9 → KIT 14 no C1, diferença de R$ 7.607,55 contra a planilha do MIP) |

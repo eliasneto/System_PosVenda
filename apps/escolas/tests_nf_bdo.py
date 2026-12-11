@@ -229,6 +229,24 @@ class NfBdoTests(TestCase):
         self.assertContains(resposta, "NFs não lidas: Envie o arquivo do financeiro em .zip ou .rar.")
         self.assertFalse(NotaFiscalBdo.objects.exists())
 
+    def test_envio_pela_tela_com_aviso_devolve_o_endereco_e_guarda_a_mensagem(self):
+        # 2026-12-11: o .rar do RI (332 NFs) levava minutos para subir sem nenhum aviso na tela
+        self.client.force_login(self.analista)
+        tela = self.client.get(reverse("bdo"), {"boletim": "3657"})
+        self.assertContains(tela, 'id="nfs-bdo-enviando"')
+        destino = reverse("bdo") + "?boletim=3657#nfs-bdo"
+        with patch("apps.escolas.nf_bdo.ler_remessa_em_segundo_plano"), self.captureOnCommitCallbacks(execute=True):
+            resposta = self.client.post(reverse("bdo_nf_remessa"),
+                                        {"arquivo": _zip([("349", "6,27", "3657 UF ITOBI/SP")]), "next": destino},
+                                        HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json(), {"redirect": destino})
+        self.assertContains(self.client.get(destino), "O sistema está lendo as NFs")
+        resposta = self.client.post(reverse("bdo_nf_remessa"), {"arquivo": SimpleUploadedFile("nfs.pdf", b"%PDF")},
+                                    HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(resposta.json(), {"redirect": reverse("bdo")})
+        self.assertContains(self.client.get(reverse("bdo")), "NFs não lidas: Envie o arquivo do financeiro em .zip ou .rar.")
+
 
 @override_settings(MEDIA_ROOT=_MEDIA_ROOT, FILA_TV_TOKEN="tv-teste")
 class NfBdoNaFilaETvTests(TestCase):

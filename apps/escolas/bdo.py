@@ -132,6 +132,56 @@ def _ler_linhas(linhas, indice):
     return boletins
 
 
+def tipo_pelos_valores(linhas):
+    """RN-115: o tipo que o "Valor serviços" da planilha indica. No RI ele é a
+    "Manutenção de Rede Interna" do LPU no Lote de cada INEP; no RE, a soma da
+    assinatura RE das escolas. Devolve (tipo, municípios que batem com ele,
+    total) só quando um tipo bate em metade ou mais dos municípios e o outro
+    em nenhum; senão (None, 0, total)."""
+    from apps.ri.models import KitPadrao
+
+    from .models import Escola
+
+    manutencao_ri = dict(
+        KitPadrao.objects.filter(descricao__istartswith="Manutenção de Rede Interna").values_list("lote", "valor_servico")
+    )
+    escolas = {
+        inep: (lote, assinatura_re) for inep, lote, assinatura_re in Escola.objects.filter(
+            inep__in={inep for linha in linhas for inep in linha["ineps"]},
+        ).values_list("inep", "lote", "valor_assinatura_re")
+    }
+    tolerancia = Decimal("0.05")
+    batem = {BoletimBdo.TIPO_RE: 0, BoletimBdo.TIPO_RI: 0}
+    for linha in linhas:
+        dados = [escolas.get(inep, (None, None)) for inep in linha["ineps"]]
+        esperado = {
+            BoletimBdo.TIPO_RE: sum((assinatura or Decimal("0") for _lote, assinatura in dados), Decimal("0")),
+            BoletimBdo.TIPO_RI: sum((manutencao_ri.get(lote) or Decimal("0") for lote, _assinatura in dados), Decimal("0")),
+        }
+        for tipo, valor in esperado.items():
+            if valor and abs(valor - linha["valor_servicos"]) <= tolerancia:
+                batem[tipo] += 1
+    total = len(linhas)
+    for tipo, outro in ((BoletimBdo.TIPO_RE, BoletimBdo.TIPO_RI), (BoletimBdo.TIPO_RI, BoletimBdo.TIPO_RE)):
+        if total and batem[tipo] * 2 >= total and batem[outro] == 0:
+            return tipo, batem[tipo], total
+    return None, 0, total
+
+
+def conferir_tipo_boletins(boletins, tipo):
+    """RN-115 (pedido do usuário, 2026-12-11): em outubro/2026 o 3851 (RE)
+    entrou como RI e o 3852 (RI) como RE. Recusa o tipo escolhido na tela
+    quando os valores da planilha mostram claramente o outro."""
+    for numero, linhas in boletins.items():
+        indicado, batem, total = tipo_pelos_valores(linhas)
+        if indicado and indicado != tipo:
+            raise PlanilhaBdoError(
+                f"O Boletim {numero} parece ser {indicado}, não {tipo}: em {batem} de {total} município(s) o "
+                f"\"Valor serviços\" bate com {'a assinatura RE das escolas' if indicado == BoletimBdo.TIPO_RE else 'a Manutenção de Rede Interna do LPU'}. "
+                f"Confira o tipo escolhido e importe de novo."
+            )
+
+
 @transaction.atomic
 def importar_planilha_bdo(boletins, tipo, arquivo_nome, usuario, mes_referencia=None):
     """Grava o que `ler_planilha_bdo` leu, cada Boletim independente dos
@@ -144,6 +194,7 @@ def importar_planilha_bdo(boletins, tipo, arquivo_nome, usuario, mes_referencia=
             f"Boletim de desempenho já importado: {', '.join(repetidos)}. "
             "Os dados já gravados não são sobrepostos."
         )
+    conferir_tipo_boletins(boletins, tipo)
     gravados = []
     for numero, linhas in boletins.items():
         boletim = BoletimBdo.objects.create(

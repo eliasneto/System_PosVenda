@@ -238,3 +238,36 @@ class AnexarPdfBdoTests(SimpleTestCase):
             "confirmar": self._status_apos_upload("Pendente"),
         })
         self.assertEqual(resultado.motivo, "envio_nao_confirmado")
+
+
+class AguardarPedidoNoGridTests(SimpleTestCase):
+    """2026-12-11: com o Boletim de 325 NFs o portal demorava a preencher o grid de BDOs e o robô lia as linhas em
+    branco - caía em `pedido_nao_encontrado` com o Boletim no portal."""
+
+    def test_rele_ate_o_boletim_aparecer(self):
+        from apps.integracoes.eace.rpa_bdo import aguardar_pedido_no_grid
+
+        pagina = MagicMock()
+        leituras = [["", "", ""], ["3851", "", ""], ["3851", "3936", "3937"]]
+        with patch("apps.integracoes.eace.rpa_bdo.listar_pedidos_mip", side_effect=leituras) as listar:
+            pedidos, posicao = aguardar_pedido_no_grid(pagina, "3936")
+        self.assertEqual((pedidos, posicao), (["3851", "3936", "3937"], 1))
+        self.assertEqual(listar.call_count, 3)
+        self.assertEqual(pagina.wait_for_timeout.call_count, 2)
+
+    def test_grid_pronto_nao_espera(self):
+        from apps.integracoes.eace.rpa_bdo import aguardar_pedido_no_grid
+
+        pagina = MagicMock()
+        with patch("apps.integracoes.eace.rpa_bdo.listar_pedidos_mip", return_value=["3936"]):
+            self.assertEqual(aguardar_pedido_no_grid(pagina, "3936"), (["3936"], 0))
+        pagina.wait_for_timeout.assert_not_called()
+
+    def test_desiste_depois_do_tempo_maximo(self):
+        from apps.integracoes.eace.rpa_bdo import aguardar_pedido_no_grid
+
+        pagina = MagicMock()
+        with patch("apps.integracoes.eace.rpa_bdo.listar_pedidos_mip", return_value=["3851"]):
+            pedidos, posicao = aguardar_pedido_no_grid(pagina, "9999", timeout_ms=10_000, intervalo_ms=2_000)
+        self.assertEqual((pedidos, posicao), (["3851"], None))
+        self.assertEqual(pagina.wait_for_timeout.call_count, 5)

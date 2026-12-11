@@ -590,10 +590,9 @@ def _navegar_caminho_bdo(atual: dict, pedido: str, avancar, timeout_ms: int) -> 
     atual["pagina"] = pagina_bdos
     avancar()  # "Abrindo BDOs"
 
-    pedidos = listar_pedidos_mip(pagina_bdos)
-    if not pedidos:
+    pedidos, posicao = aguardar_pedido_no_grid(pagina_bdos, pedido)
+    if not any(pedidos):
         return "pedidos_nao_encontrados"
-    posicao = posicao_do_pedido(pedidos, pedido)
     if posicao is None:
         logger.error("Pedido %s nao esta no grid de BDOs. Lidos: %s", pedido, pedidos)
         return "pedido_nao_encontrado"
@@ -608,6 +607,36 @@ def _navegar_caminho_bdo(atual: dict, pedido: str, avancar, timeout_ms: int) -> 
         return "abrir_notas_fiscais"
     avancar()  # "Abrindo Notas Fiscais"
     return None
+
+
+# Pedido do usuário (2026-12-11): com o Boletim de 325 NFs o portal demora a preencher o grid de BDOs, e o robô lia
+# as linhas ainda em branco (log "Lidos: ['', ...]") - 28 de ~350 envios caíram em `pedido_nao_encontrado` com o
+# Boletim no portal. Relê a cada `intervalo_ms` (rolando até o fim, que é quando o grid carrega mais linhas) e só
+# desiste depois de `timeout_ms`; com o grid pronto, segue na hora.
+ESPERA_GRID_BDOS_MS = 60_000
+INTERVALO_GRID_BDOS_MS = 2_000
+
+
+def aguardar_pedido_no_grid(pagina, pedido: str, timeout_ms: int = ESPERA_GRID_BDOS_MS,
+                            intervalo_ms: int = INTERVALO_GRID_BDOS_MS) -> tuple[list[str], int | None]:
+    """(pedidos lidos, posição do `pedido`) - a posição é `None` se ele não apareceu no tempo."""
+    pedidos = listar_pedidos_mip(pagina)
+    posicao = posicao_do_pedido(pedidos, pedido)
+    esperado = 0
+    while posicao is None and esperado < timeout_ms:
+        logger.info("Boletim %s ainda não está no grid de BDOs (lidos: %s); esperando o portal carregar.",
+                    pedido, pedidos)
+        try:
+            pagina.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
+        except Exception:  # noqa: BLE001 - rolar é só para ajudar o portal a carregar
+            pass
+        pagina.wait_for_timeout(intervalo_ms)
+        esperado += intervalo_ms
+        pedidos = listar_pedidos_mip(pagina, timeout_ms=intervalo_ms)
+        posicao = posicao_do_pedido(pedidos, pedido)
+    if posicao is not None and esperado:
+        logger.info("Boletim %s apareceu no grid de BDOs depois de %ss.", pedido, esperado // 1000)
+    return pedidos, posicao
 
 
 def abrir_bdos(pagina, timeout_nova_aba_ms: int = 5_000):

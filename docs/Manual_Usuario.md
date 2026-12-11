@@ -323,6 +323,8 @@ A tela mostra a fila do robô que anexa as Notas Fiscais no portal EACE, do RI e
 
 O botão **Modo TV** abre um painel da fila para deixar numa televisão (abre sem precisar entrar no sistema; copie o endereço da nova aba).
 
+O card **Com erro hoje** do painel conta os envios do dia que terminaram com erro e ainda não foram reenviados. Basta reenviar para o item sair do card: **Tentar novamente** no RI, reenviar a NF do LOTE no MIP ou **Enviar de novo** no BDO. Se a nova tentativa também der erro, ele volta a ser contado.
+
 ## Como dar prioridade na fila do robô (MIP primeiro ou um processo urgente)
 
 Só o Administrador pode mudar a prioridade, em **Projeto › Fila**.
@@ -547,6 +549,9 @@ Caminho: **Projeto › BDO**, com o Boletim escolhido. Use a seção **NFs do fi
 O financeiro devolve um **.zip** (ou .rar) com as NFs do Boletim: uma NF por município, de RE e de RI. Cada NF traz em "Informações complementares" o número do Boletim e o município, por exemplo "CODIGO DE LIBERACAO 3657 UF ITOBI/SP".
 
 1. Clique em **Enviar NFs do financeiro (.zip)** e escolha o arquivo. Ele pode trazer as NFs do RE e do RI juntas: cada uma vai para o Boletim do código de liberação dela.
+   - Enquanto o arquivo sobe, aparece o quadro **Enviando** com a porcentagem. Um arquivo com mais de 300 NFs pode levar alguns minutos: não feche nem atualize a tela até terminar.
+   - Terminado o envio, a tela recarrega e o quadro **Arquivos de NFs do financeiro** mostra "Lendo as NFs…" com quantas já foram lidas.
+   - Se o envio falhar (conexão caiu, arquivo grande demais), o quadro fica vermelho com o motivo: escolha o arquivo de novo.
 2. O sistema liga cada NF ao município do Boletim e confere o valor com o card do município no portal. A NF fica **Pronta** quando o município da NF e o valor do card concordam. Erros de digitação no nome do município são aceitos (ex.: "CHAPADA DA NATVIDADE").
 3. As que não concordam ficam como **Divergente: decidir** ou **Sem município: decidir**, com a explicação. Exemplo: "A NF diz HEITORAI/GO, mas o valor é diferente do card de Heitoraí/GO. O valor bate com o card de Cândido Rodrigues/SP". Escolha o município certo na lista e clique em **Confirmar**, ou em **Descartar**.
 4. Clique em **Colocar N prontas na fila**. O robô do portal EACE anexa cada NF no card do município, uma por vez, depois dos envios de RI e MIP.
@@ -569,6 +574,21 @@ Caminho: **Administrador › Relatório BDO** (só Administrador).
 4. O mês de referência pode ser corrigido na própria lista.
 
 Um Boletim já importado é recusado. Use **Ver no BDO** para abrir o Boletim em **Projeto › BDO**.
+
+## O que fazer quando o Boletim "parece ser RI" (ou RE)
+
+Ao importar a planilha FR_XXXX, o sistema confere se o **Tipo do Boletim** escolhido combina com os valores da planilha:
+
+- No **RI**, o "Valor serviços" de cada município é a Manutenção de Rede Interna da LPU (R$ 380,38 ou R$ 365,62 por escola).
+- No **RE**, é a soma das assinaturas das escolas (Assinatura Fibra).
+
+Se os valores mostram claramente o outro tipo, a importação é recusada com a mensagem **"O Boletim XXXX parece ser RI, não RE: em N de N município(s) o "Valor serviços" bate com a Manutenção de Rede Interna do LPU. Confira o tipo escolhido e importe de novo."** Nada é gravado: escolha o outro tipo e importe de novo.
+
+Dica para conferir: o Boletim RE vem com NFs **NFCom** e a LPU com "Assinatura Fibra"; o RI vem com NFs **NFS-e** e a LPU com "Manutenção Rede Interna".
+
+## Como é numerada a Medição do BDO
+
+A Medição segue a mesma numeração usada nas pastas da rede, uma sequência para o RE e outra para o RI. Gerar de novo a Medição do mesmo Boletim mantém o número. Em dezembro de 2026, a próxima Medição do RI sai **08**, depois da 06 (outubro) e da 07 (novembro).
 
 ## Como atualizar a Planilha EACE usada pelo RI
 

@@ -17,6 +17,7 @@ import time
 from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
@@ -265,7 +266,12 @@ def contexto_fila_tv(agora=None, tecnico=False) -> dict:
     )
     erro_hoje = contar(
         LogRpaEace.objects.filter(resultado=LogRpaEace.ERRO, executado_em__gte=inicio_do_dia),
-        LogRpaEaceMip.objects.filter(resultado=LogRpaEaceMip.ERRO, executado_em__gte=inicio_do_dia),
+        # Pedido do usuário (2026-12-11): reenviar o LOTE cria outro envio da mesma NF e o erro antigo ficava
+        # contado até a meia-noite. Reenviado, ele sai, como no RI e no BDO (que reaproveitam o registro).
+        LogRpaEaceMip.objects.filter(resultado=LogRpaEaceMip.ERRO, executado_em__gte=inicio_do_dia).exclude(
+            Exists(LogRpaEaceMip.objects.filter(
+                Q(nota_fiscal=OuterRef("nota_fiscal")) | Q(nome_nota_fiscal=OuterRef("nome_nota_fiscal")),
+                lote=OuterRef("lote"), pk__gt=OuterRef("pk")))),
         NotaFiscalBdo.objects.filter(situacao=NotaFiscalBdo.ERRO, finalizado_em__gte=inicio_do_dia),
     )
     # Pedido do usuário (2026-11-11): o que está sendo reprocessado agora

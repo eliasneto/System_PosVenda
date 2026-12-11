@@ -14,7 +14,7 @@ do robô que anexa no portal. Anexada = baixa do município.
             </p>
         </div>
         {% if not user.is_visualizador %}
-        <form method="POST" action="{% url 'bdo_nf_remessa' %}" enctype="multipart/form-data" class="shrink-0">
+        <form id="nfs-bdo-form" method="POST" action="{% url 'bdo_nf_remessa' %}" enctype="multipart/form-data" class="shrink-0">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}#nfs-bdo">
             <input id="nfs-bdo-arquivo" type="file" name="arquivo" accept=".zip,.rar" class="sr-only" onchange="this.form.requestSubmit()">
@@ -25,6 +25,82 @@ do robô que anexa no portal. Anexada = baixa do município.
         </form>
         {% endif %}
     </div>
+
+    {% if not user.is_visualizador %}
+    {# Pedido do usuário (2026-12-11): o .rar com ~330 NFs leva minutos para subir e a tela não dizia nada. #}
+    <div id="nfs-bdo-enviando" class="hidden mb-4 px-4 py-3 rounded-2xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/20" role="status" aria-live="polite">
+        <p class="text-[11px] font-black text-sky-900 dark:text-sky-200">
+            <span class="inline-block animate-pulse">Enviando</span> <span id="nfs-bdo-enviando-nome" class="break-all"></span>
+            — <span id="nfs-bdo-enviando-pct">0%</span>
+        </p>
+        <div class="mt-2 h-2 rounded-full bg-sky-100 dark:bg-sky-950 overflow-hidden">
+            <div id="nfs-bdo-enviando-barra" class="h-2 bg-sky-600 transition-all" style="width: 0%"></div>
+        </div>
+        <p id="nfs-bdo-enviando-texto" class="mt-1 text-[10px] font-bold text-sky-800 dark:text-sky-300">Não feche nem atualize a tela até terminar. Depois o sistema lê as NFs e mostra o andamento.</p>
+    </div>
+    <script>
+    (function () {
+        var form = document.getElementById("nfs-bdo-form");
+        if (!form || !window.XMLHttpRequest || !window.FormData) { return; }  // sem isso, o envio normal continua valendo
+        var caixa = document.getElementById("nfs-bdo-enviando");
+        var pct = document.getElementById("nfs-bdo-enviando-pct");
+        var barra = document.getElementById("nfs-bdo-enviando-barra");
+        var texto = document.getElementById("nfs-bdo-enviando-texto");
+        var enviando = false;
+        function avisarSaida(evento) { if (enviando) { evento.preventDefault(); evento.returnValue = ""; } }
+        function falhou(mensagem) {
+            enviando = false;
+            caixa.className = caixa.className.replace(/sky-/g, "red-");
+            texto.textContent = mensagem + " Escolha o arquivo de novo.";
+            form.querySelector("input[type=file]").value = "";
+            form.querySelector("label").classList.remove("pointer-events-none", "opacity-50");
+        }
+        form.addEventListener("submit", function (evento) {
+            var arquivo = form.querySelector("input[type=file]").files[0];
+            if (!arquivo || enviando) { return; }
+            evento.preventDefault();
+            enviando = true;
+            caixa.className = caixa.className.replace(/red-/g, "sky-");
+            document.getElementById("nfs-bdo-enviando-nome").textContent = arquivo.name;
+            pct.textContent = "0%"; barra.style.width = "0%";
+            texto.textContent = "Não feche nem atualize a tela até terminar. Depois o sistema lê as NFs e mostra o andamento.";
+            caixa.classList.remove("hidden");
+            caixa.scrollIntoView({block: "nearest"});
+            form.querySelector("label").classList.add("pointer-events-none", "opacity-50");
+            window.addEventListener("beforeunload", avisarSaida);
+            var req = new XMLHttpRequest();
+            req.open("POST", form.action);
+            req.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+            req.upload.onprogress = function (e) {
+                if (!e.lengthComputable) { return; }
+                var valor = Math.min(100, Math.floor(e.loaded / e.total * 100));
+                pct.textContent = valor + "%"; barra.style.width = valor + "%";
+                if (valor >= 100) { texto.textContent = "Arquivo enviado. Guardando no sistema…"; }
+            };
+            req.onload = function () {
+                var destino = null;
+                try { destino = JSON.parse(req.responseText).redirect; } catch (erro) { destino = null; }
+                if (req.status === 200 && destino) {
+                    enviando = false;
+                    var url = new URL(destino, window.location.href);
+                    if (url.pathname + url.search === window.location.pathname + window.location.search) {
+                        window.location.hash = url.hash;  // mesma tela: só o # mudaria, então recarrega
+                        window.location.reload();
+                    } else {
+                        window.location.href = url.href;
+                    }
+                    return;
+                }
+                falhou(req.status === 413 ? "O arquivo é maior que o limite do servidor." :
+                       req.status === 403 ? "Sem permissão para enviar as NFs." :
+                       "O servidor não aceitou o arquivo (erro " + req.status + ").");
+            };
+            req.onerror = function () { falhou("A conexão caiu durante o envio."); };
+            req.send(new FormData(form));
+        });
+    })();
+    </script>
+    {% endif %}
 
     <div class="flex flex-wrap items-center gap-2 mb-3">
         {% if nf_resumo.pendentes_decisao %}<span class="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 text-[10px] font-black uppercase text-amber-800 dark:text-amber-300">{{ nf_resumo.pendentes_decisao }} para decidir</span>{% endif %}

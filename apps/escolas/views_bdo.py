@@ -25,7 +25,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, DateField, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Upper
-from django.http import HttpResponse, HttpResponseForbidden, QueryDict
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -1337,21 +1337,29 @@ def bdo_nf_remessa_view(request):
     dava 504 com as ~285 NFs de um Boletim). O quadro "Arquivos de NFs do financeiro" acompanha a leitura."""
     from . import nf_bdo
 
+    def voltar():
+        # Envio pela tela com o aviso "Enviando o arquivo" (pedido do usuário, 2026-12-11): a tela segue o endereço;
+        # a mensagem fica guardada e aparece nele.
+        resposta = _voltar_bdo_boletim(request)
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({"redirect": resposta.url})
+        return resposta
+
     if request.user.is_visualizador:
         return HttpResponseForbidden("Visualizador não pode enviar as NFs.")
     arquivo = request.FILES.get("arquivo")
     if not arquivo:
         messages.error(request, "Escolha o arquivo .zip (ou .rar) das NFs do financeiro.")
-        return _voltar_bdo_boletim(request)
+        return voltar()
     try:
         remessa = nf_bdo.receber_remessa(arquivo, request.user)
     except nf_bdo.RemessaNfBdoError as erro:
         messages.error(request, f"NFs não lidas: {erro}")
-        return _voltar_bdo_boletim(request)
+        return voltar()
     transaction.on_commit(lambda: nf_bdo.ler_remessa_em_segundo_plano(remessa.pk))
     messages.success(request, f"{remessa.nome_original} recebido. O sistema está lendo as NFs: acompanhe no quadro "
                               "\"Arquivos de NFs do financeiro\" (a tela atualiza sozinha).")
-    return _voltar_bdo_boletim(request)
+    return voltar()
 
 
 def _texto_remessa(remessa):
