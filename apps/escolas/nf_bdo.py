@@ -438,10 +438,10 @@ def executar_envio_nf_bdo(nota_pk):
 
     situacao, motivo, status_portal = NotaFiscalBdo.ERRO, "", ""
     try:
-        from apps.integracoes.eace.rpa_bdo import DESCRICAO_PADRAO_BDO_RE, RpaBdoIndisponivel, anexar_pdf_bdo
+        from apps.integracoes.eace.rpa_bdo import DESCRICAO_PADRAO_POR_TIPO, RpaBdoIndisponivel, anexar_pdf_bdo
 
-        # Descrição em branco no portal: texto padrão só no Boletim RE (pedido do usuário, 2026-11-17)
-        descricao_padrao = DESCRICAO_PADRAO_BDO_RE if nota.boletim.tipo == BoletimBdo.TIPO_RE else None
+        # Descrição em branco no portal: texto padrão do tipo do Boletim (RE desde 2026-11-17, RI desde 2026-12-11)
+        descricao_padrao = DESCRICAO_PADRAO_POR_TIPO.get(nota.boletim.tipo)
         resultado = anexar_pdf_bdo(pedido=nota.boletim.numero, municipio=nota.municipio_bdo.municipio,
                                    uf=nota.municipio_bdo.uf, caminho_pdf=nota.arquivo.path, progresso_callback=progresso,
                                    descricao_padrao=descricao_padrao)

@@ -90,7 +90,7 @@ def extrair_dados_nf_bdo(caminho_pdf: str) -> dict:
 #                              (o BDO ainda nao chegou na emissao da NF)
 #   campos_nf_em_branco      - depois do upload o portal nao preencheu "Data emissão NF", "Valor a ser medido"
 #                              e "Valor bruto da nota" a tempo - o RPA NAO confirma (correcao 2026-11-17)
-#   descricao_em_branco      - "Descrição" em branco num Boletim que nao e RE (so o RE tem texto padrao)
+#   descricao_em_branco      - "Descrição" em branco e o texto padrao nao ficou gravado (ou Boletim sem tipo)
 MOTIVOS_REGRA_DE_NEGOCIO_BDO = frozenset({
     "descricao_em_branco",
     "pdf_sem_valor",
@@ -168,8 +168,8 @@ def anexar_pdf_bdo(
     (ex.: "Campo Grande/MS" e municipios de SP no mesmo pedido).
 
     `descricao_padrao`: texto da "Descrição" do modal "Enviar nota fiscal"
-    quando o portal a deixa em branco - so no Boletim RE
-    (`DESCRICAO_PADRAO_BDO_RE`); sem ele, descricao em branco nao e enviada.
+    quando o portal a deixa em branco - por tipo do Boletim
+    (`DESCRICAO_PADRAO_POR_TIPO`); sem ele, descricao em branco nao e enviada.
 
     Opcoes do modo de validacao: as mesmas de `rpa_mip.anexar_pdf_mip`.
     So em `simular=True`, `caminho_pdf` e `municipio` podem ser `None`.
@@ -353,6 +353,10 @@ def status_aceita_nf_bdo(status: str) -> bool:
 # "Enviar nota fiscal". O portal preenche os campos sozinho depois do upload, mas as vezes demora, e o RPA
 # confirmava antes (espera fixa de ~4,5 s). Agora espera os campos e, so no BDO RE, completa a Descricao.
 DESCRICAO_PADRAO_BDO_RE = "MENSALIDADE ASSINATURA DE ACESSO BDO RE"
+# Pedido do usuário (2026-12-11): no RI o portal às vezes deixa a Descrição em branco (5 NFs do Boletim 3937). Quando
+# preenche, usa variações genéricas do serviço da NFS-e (nada do município); esta é a mais comum nos logs do dia.
+DESCRICAO_PADRAO_BDO_RI = "Suporte técnico, instalação, configuração e manutenção de programas e bancos de dados."
+DESCRICAO_PADRAO_POR_TIPO = {"RE": DESCRICAO_PADRAO_BDO_RE, "RI": DESCRICAO_PADRAO_BDO_RI}
 CAMPO_DATA_EMISSAO = "Data emissão NF"
 CAMPO_VALOR_MEDIDO = "Valor a ser medido"
 CAMPO_VALOR_BRUTO = "Valor bruto da nota"
@@ -425,11 +429,11 @@ def ler_campos_nf_bdo(pagina) -> dict[str, str | None]:
 
 def aguardar_campos_nf_bdo(
     pagina, descricao_padrao: str | None = None, timeout_ms: int = 90_000, intervalo_ms: int = 1_000,
-    espera_descricao_ms: int = 10_000, espera_minima_ms: int = 10_000,
+    espera_descricao_ms: int = 30_000, espera_minima_ms: int = 10_000,
 ) -> str | None:
     """Espera o portal preencher "Data emissão NF", "Valor a ser medido" e "Valor bruto da nota" (2 leituras
     iguais seguidas, para nao pegar o campo no meio do preenchimento). Depois, se a "Descrição" continuar em
-    branco por `espera_descricao_ms`: preenche com `descricao_padrao` (BDO RE) ou devolve "descricao_em_branco".
+    branco por `espera_descricao_ms`: preenche com `descricao_padrao` (RE e RI, `DESCRICAO_PADRAO_POR_TIPO`; 30 s desde 2026-12-11, eram 10 s) ou devolve "descricao_em_branco".
     Nunca antes de `espera_minima_ms` depois do upload (pedido do usuario, 2026-11-17): o portal leva uns 10 s
     para trazer os dados de todos os campos (impostos, valor liquido), mesmo com os 3 obrigatorios ja na tela.
     Devolve o motivo da falha ou `None` (pode confirmar)."""

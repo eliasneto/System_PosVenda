@@ -555,6 +555,7 @@ O financeiro devolve um **.zip** (ou .rar) com as NFs do Boletim: uma NF por mun
 2. O sistema liga cada NF ao município do Boletim e confere o valor com o card do município no portal. A NF fica **Pronta** quando o município da NF e o valor do card concordam. Erros de digitação no nome do município são aceitos (ex.: "CHAPADA DA NATVIDADE").
 3. As que não concordam ficam como **Divergente: decidir** ou **Sem município: decidir**, com a explicação. Exemplo: "A NF diz HEITORAI/GO, mas o valor é diferente do card de Heitoraí/GO. O valor bate com o card de Cândido Rodrigues/SP". Escolha o município certo na lista e clique em **Confirmar**, ou em **Descartar**.
 4. Clique em **Colocar N prontas na fila**. O robô do portal EACE anexa cada NF no card do município, uma por vez, depois dos envios de RI e MIP.
+   - Se o portal deixar a **Descrição** da NF em branco, o robô espera 30 segundos e, se continuar em branco, preenche um texto padrão. No RE o texto é "MENSALIDADE ASSINATURA DE ACESSO BDO RE". No RI é "Suporte técnico, instalação, configuração e manutenção de programas e bancos de dados."
 5. Quando o robô confirma, a NF fica **Anexada** e o município recebe a baixa. O quadro de andamento mostra **NFs no portal: x de y municípios com NF**.
 
 Bom saber:

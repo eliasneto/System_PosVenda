@@ -271,3 +271,14 @@ class AguardarPedidoNoGridTests(SimpleTestCase):
             pedidos, posicao = aguardar_pedido_no_grid(pagina, "9999", timeout_ms=10_000, intervalo_ms=2_000)
         self.assertEqual((pedidos, posicao), (["3851"], None))
         self.assertEqual(pagina.wait_for_timeout.call_count, 5)
+
+
+class DescricaoPadraoPorTipoTests(SimpleTestCase):
+
+    def test_re_e_ri_tem_texto_padrao_e_boletim_sem_tipo_nao(self):
+        from apps.integracoes.eace.rpa_bdo import DESCRICAO_PADRAO_BDO_RE, DESCRICAO_PADRAO_POR_TIPO
+
+        self.assertEqual(DESCRICAO_PADRAO_POR_TIPO["RE"], DESCRICAO_PADRAO_BDO_RE)
+        self.assertEqual(DESCRICAO_PADRAO_POR_TIPO["RI"],
+                         "Suporte técnico, instalação, configuração e manutenção de programas e bancos de dados.")
+        self.assertIsNone(DESCRICAO_PADRAO_POR_TIPO.get(""))

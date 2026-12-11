@@ -151,7 +151,9 @@ class NfBdoTests(TestCase):
         nf_bdo.enfileirar_notas(self.boletim, self.analista, [erro.pk])
         with patch("apps.integracoes.eace.rpa_bdo.anexar_pdf_bdo", robo):
             nf_bdo.processar_proximo_envio_nf_bdo()
-        self.assertIsNone(descricoes[-1])  # RI: sem texto padrão
+        # RI: texto padrão próprio (pedido do usuário, 2026-12-11)
+        self.assertEqual(descricoes[-1],
+                         "Suporte técnico, instalação, configuração e manutenção de programas e bancos de dados.")
         self.boletim.tipo = "RE"
         self.boletim.save()
         self.assertEqual(self._situacoes(), {"349": ("anexada", "Itobi"), "218": ("erro", "Cândido Rodrigues")})
