@@ -118,15 +118,21 @@ class TravaFilaRpaEace(models.Model):
     paralelo).
 
     FEAT-061 (pedido do usuário, 2026-12-11): a mesma linha guarda a
-    prioridade da fila - "RI" ou "MIP" passam na frente da outra; vazio =
-    ordem de chegada. Fica até o Administrador desligar."""
+    prioridade da fila - "RI", "MIP", "BDO RE" ou "BDO RI" passam na frente
+    das outras; vazio = ordem de chegada. Fica até o Administrador desligar."""
 
     FILA_RI = "RI"
     FILA_MIP = "MIP"
-    FILA_PRIORITARIA_CHOICES = [("", "Nenhuma (ordem de chegada)"), (FILA_RI, "RI"), (FILA_MIP, "MIP")]
+    # Ampliação (pedido do usuário, 2026-12-11): NFs do BDO por tipo de Boletim.
+    FILA_BDO_RE = "BDO_RE"
+    FILA_BDO_RI = "BDO_RI"
+    FILA_PRIORITARIA_CHOICES = [
+        ("", "Nenhuma (ordem de chegada)"), (FILA_RI, "RI"), (FILA_MIP, "MIP"),
+        (FILA_BDO_RE, "BDO RE"), (FILA_BDO_RI, "BDO RI"),
+    ]
 
     fila_prioritaria = models.CharField(
-        "Fila prioritária", max_length=3, choices=FILA_PRIORITARIA_CHOICES, blank=True, default="",
+        "Fila prioritária", max_length=6, choices=FILA_PRIORITARIA_CHOICES, blank=True, default="",
     )
     fila_prioritaria_por = models.ForeignKey(
         "core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",

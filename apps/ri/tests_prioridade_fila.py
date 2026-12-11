@@ -65,6 +65,80 @@ class OrdemDaFilaTests(BaseRobos):
         self.assertEqual(posicoes[(RI, self.ris[0].pk)], 3)
 
 
+class PrioridadeBdoTests(BaseRobos):
+    """Ampliação (pedido do usuário, 2026-12-11): BDO RE e BDO RI também têm
+    prioridade - de fila e individual."""
+
+    def setUp(self):
+        super().setUp()
+        from decimal import Decimal
+
+        from django.utils import timezone
+
+        from apps.escolas.models import BoletimBdo, MunicipioBdo, NotaFiscalBdo, RemessaNfBdo
+
+        self.ri = self._log_ri("44000001")
+        remessa = RemessaNfBdo.objects.create(arquivo="x.zip", nome_original="x.zip")
+        self.notas = {}
+        for tipo in ("RE", "RI"):
+            boletim = BoletimBdo.objects.create(numero=f"9{tipo}", tipo=tipo)
+            municipio = MunicipioBdo.objects.create(boletim=boletim, municipio="Itobi", uf="SP", valor_total=Decimal("1"))
+            self._segundos += 1
+            self.notas[tipo] = NotaFiscalBdo.objects.create(
+                remessa=remessa, boletim=boletim, municipio_bdo=municipio, arquivo="nf.pdf", nome_arquivo="nf.pdf",
+                situacao=NotaFiscalBdo.NA_FILA,
+                enfileirado_em=timezone.now() + timezone.timedelta(seconds=self._segundos),
+            )
+        self.NotaFiscalBdo = NotaFiscalBdo
+
+    def test_sem_prioridade_o_bdo_continua_fora_da_reserva(self):
+        self.assertEqual(reservar_proximo_envio(None), (RI, self.ri.pk))
+        self.assertIsNone(reservar_proximo_envio(None))  # BDO fica para o fim, como antes
+
+    def test_fila_bdo_ri_prioritaria_passa_na_frente_do_ri(self):
+        from apps.ri.fila_rpa_eace import BDO
+
+        _fila(TravaFilaRpaEace.FILA_BDO_RI)
+        self.assertEqual(reservar_proximo_envio(None), (BDO, self.notas["RI"].pk))
+        self.notas["RI"].refresh_from_db()
+        self.assertEqual(self.notas["RI"].situacao, self.NotaFiscalBdo.PROCESSANDO)
+        # o BDO RE (fora da fila prioritária) não entra na frente do RI
+        self.assertEqual(reservar_proximo_envio(None), (RI, self.ri.pk))
+
+    def test_nf_do_bdo_prioritaria_vale_mais_que_a_fila_mip(self):
+        from apps.ri.fila_rpa_eace import BDO
+
+        mip = self._log_mip(["44000009"])
+        _fila(TravaFilaRpaEace.FILA_MIP)
+        self.NotaFiscalBdo.objects.filter(pk=self.notas["RE"].pk).update(prioritario=True)
+        self.assertEqual(reservar_proximo_envio(None), (BDO, self.notas["RE"].pk))
+        self.assertEqual(reservar_proximo_envio(None), (MIP, mip.pk))
+
+    def test_executar_bdo_reservado_devolve_o_resultado(self):
+        from unittest.mock import patch
+
+        from apps.ri.fila_rpa_eace import BDO, executar_envio_reservado
+
+        _fila(TravaFilaRpaEace.FILA_BDO_RE)
+        tipo, pk = reservar_proximo_envio(None)
+        with patch("apps.integracoes.eace.rpa_bdo.anexar_pdf_bdo", side_effect=RuntimeError("boom")):
+            resultado = executar_envio_reservado(tipo, pk)
+        self.assertEqual((tipo, resultado["log_id"], resultado["motivo"]), (BDO, self.notas["RE"].pk, "erro_inesperado"))
+
+    def test_administrador_prioriza_nf_do_bdo_e_tela_mostra_opcoes(self):
+        admin = User.objects.create_user(username="adm-bdo", password="x", perfil=User.PERFIL_ADMINISTRADOR)
+        self.client.force_login(admin)
+        self.client.post(
+            reverse("fila_rpa_eace_priorizar", kwargs={"tipo": "BDO", "pk": self.notas["RI"].pk}), {"prioritario": "1"},
+        )
+        self.notas["RI"].refresh_from_db()
+        self.assertTrue(self.notas["RI"].prioritario)
+        resp = self.client.get(reverse("fila_rpa_eace"))
+        self.assertContains(resp, "BDO RE primeiro")
+        self.assertContains(resp, "BDO RI primeiro")
+        self.assertContains(resp, "Posição 2 na fila")  # a NF prioritária vem antes do RI (posição 1)
+
+
 class TelaPrioridadeTests(BaseRobos):
 
     def setUp(self):

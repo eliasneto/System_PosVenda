@@ -97,13 +97,13 @@ lista inteira de logs.
         <p class="text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider">Prioridade da fila</p>
         <p class="text-sm font-black uppercase text-gray-800 dark:text-gray-100 mt-1">
             {% if configuracao_fila.fila_prioritaria %}
-            <span class="text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md">{{ configuracao_fila.fila_prioritaria }} primeiro</span>
+            <span class="text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md">{{ configuracao_fila.get_fila_prioritaria_display }} primeiro</span>
             {% else %}
             Nenhuma — ordem de chegada
             {% endif %}
         </p>
         <p class="text-[10px] font-bold text-gray-400 dark:text-gray-500 mt-1">
-            Processo marcado como prioritário passa na frente de tudo; depois vem a fila prioritária; o resto segue a ordem de chegada.
+            Processo marcado como prioritário passa na frente de tudo; depois vem a fila prioritária; o resto segue a ordem de chegada (o BDO sem prioridade fica depois de RI e MIP).
             {% if configuracao_fila.fila_prioritaria and configuracao_fila.fila_prioritaria_por %}Definida por {{ configuracao_fila.fila_prioritaria_por.get_full_name|default:configuracao_fila.fila_prioritaria_por.username }} em {{ configuracao_fila.fila_prioritaria_em|date:"d/m/Y H:i" }}.{% endif %}
         </p>
     </div>
@@ -379,6 +379,7 @@ lista inteira de logs.
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-500 animate-pulse whitespace-nowrap">⚙ Processando</span>
                         {% elif nota.situacao == 'na_fila' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-blue-600 text-blue-700 dark:text-blue-400 dark:border-blue-500 whitespace-nowrap">⏳ Na fila</span>
+                        {% if nota.prioritario %}<span class="block mt-1 text-[10px] font-black uppercase text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md w-max">★ Prioritário</span>{% endif %}
                         {% elif nota.situacao == 'anexada' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-green-600 text-green-700 dark:text-green-400 dark:border-green-500 whitespace-nowrap">✓ Processado</span>
                         {% else %}
@@ -399,7 +400,7 @@ lista inteira de logs.
                             <span>{{ nota.progresso_pct }}%{% if nota.etapa_atual %} — {{ nota.etapa_atual }}{% endif %}</span>
                             {% if nota.robo %}<span class="text-gray-400 dark:text-gray-500">{{ nota.robo.nome }}</span>{% endif %}
                         </div>
-                        {% elif nota.situacao == 'na_fila' %}Aguardando a vez
+                        {% elif nota.situacao == 'na_fila' %}{% if nota.posicao_na_fila == 1 %}Próxima a ser processada{% elif nota.posicao_na_fila %}Posição {{ nota.posicao_na_fila }} na fila{% else %}Aguardando a vez (depois de RI e MIP){% endif %}
                         {% elif nota.situacao == 'anexada' %}Anexada no card do município{% if nota.status_portal %} ({{ nota.status_portal }}){% endif %}
                         {% else %}<span class="text-red-500 dark:text-red-400">{{ nota.motivo_erro_legivel|default:"—" }}</span>{% endif %}
                     </td>
@@ -408,6 +409,9 @@ lista inteira de logs.
                     </td>
                     <td class="px-4 py-2">
                         <a href="{% url 'bdo' %}?boletim={{ nota.boletim.numero|urlencode }}#nfs-bdo" class="text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 hover:text-pv-yellow transition whitespace-nowrap">Ver Boletim →</a>
+                        {% if nota.situacao == 'na_fila' and request.user.is_administrador %}
+                        {% include "ri/_fila_botao_prioridade.html" with tipo="BDO" log=nota %}
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}

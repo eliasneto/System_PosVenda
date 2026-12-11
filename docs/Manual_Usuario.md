@@ -328,7 +328,7 @@ O botão **Modo TV** abre um painel da fila para deixar numa televisão (abre se
 Só o Administrador pode mudar a prioridade, em **Projeto › Fila**.
 
 **Para colocar uma fila inteira na frente:**
-1. No card **Prioridade da fila**, escolha **MIP primeiro** ou **RI primeiro** e clique em **Salvar**.
+1. No card **Prioridade da fila**, escolha **RI primeiro**, **MIP primeiro**, **BDO RE primeiro** ou **BDO RI primeiro** e clique em **Salvar**.
 2. Os robôs passam a pegar primeiro os itens dessa fila. Quando ela fica vazia, pegam os outros normalmente. Se chegar item novo dela, ele volta a passar na frente.
 3. A prioridade fica ligada até alguém escolher **Nenhuma (ordem de chegada)** e salvar.
 
@@ -342,6 +342,7 @@ Só o Administrador pode mudar a prioridade, em **Projeto › Fila**.
 - Se o processo prioritário for de um INEP que já está com outro robô, ele espera esse robô terminar, e o robô pega o próximo da fila.
 - A coluna **Detalhe** mostra a posição de cada item ("Posição N na fila") já na ordem da prioridade.
 - Sem nenhuma prioridade, a fila segue a ordem de chegada, como sempre.
+- As NFs do BDO (RE e RI) também têm **★ Priorizar**. Sem prioridade, o BDO continua sendo feito só depois de RI e MIP.
 
 ## Como acompanhar o processo MIP de um INEP
 

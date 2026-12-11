@@ -1290,6 +1290,13 @@ class NotaFiscalBdo(models.Model):
     robo = models.ForeignKey("core.RoboRpaEace", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     motivo_erro = models.CharField("Motivo do erro", max_length=60, blank=True)
     status_portal = models.CharField("Status do card no portal", max_length=60, blank=True)
+    # FEAT-061 (ampliação, pedido do usuário, 2026-12-11): prioridade individual, como no RI e no MIP.
+    prioritario = models.BooleanField("Prioritário", default=False)
+    priorizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", verbose_name="Priorizado por",
+    )
+    priorizado_em = models.DateTimeField("Priorizado em", null=True, blank=True)
     criado_em = models.DateTimeField("Criado em", auto_now_add=True)
 
     class Meta:

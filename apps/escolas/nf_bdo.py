@@ -409,20 +409,28 @@ def recuperar_envios_interrompidos(agora=None) -> int:
     ).update(situacao=NotaFiscalBdo.ERRO, motivo_erro="interrompida", finalizado_em=agora)
 
 
+def reservar_nota_bdo(nota_pk, robo=None) -> bool:
+    """Marca a NF "Na fila" como "Anexando" para este robô. ADR-009 (robôs em paralelo): troca condicional - se
+    outro robô já pegou, devolve False."""
+    return bool(NotaFiscalBdo.objects.filter(pk=nota_pk, situacao=NotaFiscalBdo.NA_FILA).update(
+        situacao=NotaFiscalBdo.PROCESSANDO, iniciado_em=timezone.now(), robo=robo, progresso_pct=0, etapa_atual=""))
+
+
 def processar_proximo_envio_nf_bdo(robo=None):
     """Anexa no portal a NF mais antiga da fila (1 por chamada; quem chama é o worker do RPA EACE). Devolve a NF
-    processada, ou None se a fila estava vazia."""
+    processada, ou None se a fila estava vazia. FEAT-061: NF prioritária vai antes (as da fila prioritária do
+    BDO já são pegas antes, pela reserva de `apps.ri.fila_rpa_eace`)."""
     with transaction.atomic():
         nota = (NotaFiscalBdo.objects.select_for_update().filter(situacao=NotaFiscalBdo.NA_FILA)
-                .select_related("boletim", "municipio_bdo").order_by("enfileirado_em", "pk").first())
-        if nota is None:
+                .order_by("-prioritario", "enfileirado_em", "pk").first())
+        if nota is None or not reservar_nota_bdo(nota.pk, robo):
             return None
-        agora = timezone.now()
-        # ADR-009 (robôs em paralelo): troca condicional - outro robô já pegou, este não executa.
-        if not NotaFiscalBdo.objects.filter(pk=nota.pk, situacao=NotaFiscalBdo.NA_FILA).update(
-                situacao=NotaFiscalBdo.PROCESSANDO, iniciado_em=agora, robo=robo, progresso_pct=0, etapa_atual=""):
-            return None
-        nota.situacao, nota.iniciado_em, nota.robo = NotaFiscalBdo.PROCESSANDO, agora, robo
+    return executar_envio_nf_bdo(nota.pk)
+
+
+def executar_envio_nf_bdo(nota_pk):
+    """Anexa no portal a NF já reservada ("Anexando") e grava o resultado. Devolve a NF."""
+    nota = NotaFiscalBdo.objects.select_related("boletim", "municipio_bdo").get(pk=nota_pk)
 
     def progresso(etapa, percentual):
         with _orm_liberado_dentro_do_playwright():
@@ -499,4 +507,4 @@ def notas_para_fila(status_filtro, data_processamento=None):
     return notas.annotate(prioridade=Case(
         When(situacao=NotaFiscalBdo.PROCESSANDO, then=Value(0)), When(situacao=NotaFiscalBdo.NA_FILA, then=Value(1)),
         default=Value(2), output_field=IntegerField(),
-    )).order_by("prioridade", "-finalizado_em", "enfileirado_em", "pk")
+    )).order_by("prioridade", "-prioritario", "-finalizado_em", "enfileirado_em", "pk")

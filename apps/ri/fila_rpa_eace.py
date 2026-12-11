@@ -25,7 +25,8 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.core.models import RoboRpaEace, TravaFilaRpaEace
-from apps.escolas.models import LogRpaEaceMip
+from apps.escolas.models import LogRpaEaceMip, NotaFiscalBdo
+from apps.escolas.nf_bdo import executar_envio_nf_bdo, reservar_nota_bdo
 from apps.escolas.rpa_mip_lote import executar_envio_mip, recuperar_envios_mip_interrompidos
 
 from .models import LogRpaEace, RiItemRelatorioEace
@@ -33,6 +34,7 @@ from .services import _recuperar_logs_processando_orfaos, executar_log_rpa_eace
 
 RI = "RI"
 MIP = "MIP"
+BDO = "BDO"  # NF do BDO - só entra aqui com prioridade (FEAT-061)
 
 # Quantos itens "Na fila" de cada tipo olhar por reserva, procurando um de
 # INEP livre - a fila real fica bem abaixo disso.
@@ -105,20 +107,41 @@ def _osps_ocupadas() -> set[str]:
     return ocupadas
 
 
+def fila_do_item(tipo, log):
+    """Fila do item para a prioridade da fila: "RI", "MIP", "BDO_RE" ou "BDO_RI"."""
+    if tipo == BDO:
+        return f"{BDO}_{log.boletim.tipo}"
+    return tipo
+
+
 def chave_de_ordem(tipo, log, fila_prioritaria=""):
     """FEAT-061 (pedido do usuário, 2026-12-11): ordem da fila.
 
     1. Processo marcado como prioritário (prioridade individual) - vale
        mais que a prioridade da fila;
-    2. itens da fila prioritária ("RI" ou "MIP"), quando houver uma;
+    2. itens da fila prioritária (RI, MIP, BDO RE ou BDO RI), quando houver uma;
     3. ordem de chegada (`enfileirado_em`; no empate o RI vem antes - mesmo
        critério do worker único anterior)."""
     return (
         0 if log.prioritario else 1,
-        0 if fila_prioritaria and tipo == fila_prioritaria else 1,
+        0 if fila_prioritaria and fila_do_item(tipo, log) == fila_prioritaria else 1,
         log.enfileirado_em or log.criado_em,
-        0 if tipo == RI else 1,
+        {RI: 0, MIP: 1}.get(tipo, 2),
         log.pk,
+    )
+
+
+def _notas_bdo_com_prioridade(fila_prioritaria):
+    """NFs do BDO que entram na fila de RI/MIP: só as prioritárias e as da
+    fila prioritária do BDO. Sem prioridade, o BDO continua no fim (depois
+    de RI, MIP e da Leitura EACE do BDO), como antes."""
+    filtro = Q(prioritario=True)
+    if fila_prioritaria in (TravaFilaRpaEace.FILA_BDO_RE, TravaFilaRpaEace.FILA_BDO_RI):
+        filtro |= Q(boletim__tipo=fila_prioritaria.split("_", 1)[1])
+    return (
+        NotaFiscalBdo.objects.filter(filtro, situacao=NotaFiscalBdo.NA_FILA)
+        .select_related("boletim")
+        .order_by("-prioritario", "enfileirado_em", "pk")[:LIMITE_CANDIDATOS]
     )
 
 
@@ -136,14 +159,15 @@ def _itens_na_fila(fila_prioritaria):
         .order_by("-prioritario", "enfileirado_em", "id")[:LIMITE_CANDIDATOS]
     )
     itens = [(RI, log) for log in ris] + [(MIP, log) for log in mips]
+    itens += [(BDO, nota) for nota in _notas_bdo_com_prioridade(fila_prioritaria)]
     itens.sort(key=lambda item: chave_de_ordem(item[0], item[1], fila_prioritaria))
     return itens
 
 
 def posicoes_na_fila():
     """Posição (1-based) de cada item "Na fila" na ordem em que os robôs vão
-    pegar, RI e MIP juntos: `{(tipo, pk): posição}`. Não conta os pulos por
-    INEP/OSP ocupado (decididos só na hora da reserva)."""
+    pegar, RI, MIP e BDO com prioridade juntos: `{(tipo, pk): posição}`. Não
+    conta os pulos por INEP/OSP ocupado (decididos só na hora da reserva)."""
     fila_prioritaria = TravaFilaRpaEace.configuracao().fila_prioritaria
     return {
         (tipo, log.pk): posicao
@@ -156,8 +180,10 @@ def _candidatos(fila_prioritaria=""):
     for tipo, log in _itens_na_fila(fila_prioritaria):
         if tipo == RI:
             yield tipo, log, {log.ri.escola.inep}
-        else:
+        elif tipo == MIP:
             yield tipo, log, {escola.inep for escola in log.lote.escolas.all()}
+        else:  # BDO: não é por INEP (sem trava por INEP/OSP, como antes)
+            yield tipo, log, set()
 
 
 def reservar_proximo_envio(robo: RoboRpaEace | None):
@@ -174,6 +200,10 @@ def reservar_proximo_envio(robo: RoboRpaEace | None):
         candidatos = list(_candidatos(fila_prioritaria))
         osps_ri = _osps_por_ri(log.ri_id for tipo, log, _ in candidatos if tipo == RI)
         for tipo, log, ineps in candidatos:
+            if tipo == BDO:
+                if reservar_nota_bdo(log.pk, robo):
+                    return tipo, log.pk
+                continue
             if ineps & ineps_ocupados:
                 continue
             if tipo == MIP and log.lote_id in lotes_ocupados:
@@ -198,5 +228,8 @@ def executar_envio_reservado(tipo: str, log_id: int) -> dict:
             "ri", "ri__escola", "documento_pdf", "documento_xml",
         ).get(pk=log_id)
         return executar_log_rpa_eace(log)
+    if tipo == BDO:
+        nota = executar_envio_nf_bdo(log_id)
+        return {"log_id": nota.pk, "resultado": nota.get_situacao_display(), "motivo": nota.motivo_erro}
     log = LogRpaEaceMip.objects.select_related("lote", "nota_fiscal").get(pk=log_id)
     return executar_envio_mip(log)

@@ -4052,7 +4052,11 @@ da RN-058/RN-112. O próximo item que um robô pega segue esta ordem:
   é interrompido; a prioridade vale para a próxima escolha.
 - As travas de 1 robô por INEP, LOTE e OSP continuam valendo: se o
   prioritário estiver travado, o robô pega o próximo livre.
-- O BDO continua sendo processado só quando não há RI nem MIP na fila.
+- BDO (ampliação, pedido do usuário, 2026-12-11): a fila prioritária
+  também pode ser "BDO RE" ou "BDO RI" (pelo tipo do Boletim), e cada NF
+  do BDO pode ser priorizada. A NF do BDO com prioridade entra na mesma
+  ordem de RI e MIP. Sem prioridade, o BDO continua no fim: só quando não
+  há RI nem MIP na fila, depois da Leitura EACE do BDO.
 
 **Features relacionadas:** FEAT-061.
 
@@ -4061,6 +4065,7 @@ da RN-058/RN-112. O próximo item que um robô pega segue esta ordem:
 ## Histórico de Alterações
 | Data | Regra | Alteração |
 |---|---|---|
+| 2026-12-11 | RN-114 ampliada | Usuário apontou que faltava prioridade para BDO RE e BDO RI: entram como opção de fila prioritária e com prioridade individual por NF |
 | 2026-12-11 | RN-114 criada | Usuário pediu prioridade na fila do robô: fila inteira (RI ou MIP) e processo individual, que vale mais que a fila; só Administrador; a fila prioritária fica até desligar |
 | 2026-12-11 | RN-113 criada | Usuário pediu para o Lado 2 do MIP poder somar o complementar (INEP 35285997: KIT 9 → KIT 14 no C1, diferença de R$ 7.607,55 contra a planilha do MIP) |
 | 2026-11-11 | RN-057 emendada: NF já enviada no portal vira "Atenção" (não "Erro") e conta para o avanço do RI | Usuário: "se a NF já está lá, não deveria ser erro, apenas atenção" (Logs 1947 e 1795) |

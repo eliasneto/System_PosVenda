@@ -4458,7 +4458,10 @@ prioridade, a fila segue a ordem de entrada.
   agora também no MIP. ✅
 - Só o Administrador altera (403 para os demais). Quem está "Processando"
   não é interrompido, e as travas de 1 robô por INEP/LOTE/OSP continuam
-  valendo. O BDO segue depois de RI e MIP, como antes. ✅
+  valendo. ✅
+- Ampliação (2026-12-11, v1.11.0): fila prioritária também "BDO RE" ou
+  "BDO RI", e prioridade individual por NF do BDO. Sem prioridade, o BDO
+  segue depois de RI e MIP, como antes. ✅
 **Regras relacionadas:** RN-114, RN-058, RN-112.
 **Dependências:** ADR-008, ADR-009.
 **Tipo de validação:** QA.
@@ -4475,6 +4478,7 @@ prioridade, a fila segue a ordem de entrada.
 ## Histórico de Alterações
 | Data | Alteração |
 |---|---|
+| 2026-12-11 | FEAT-061 ampliada: prioridade também para BDO RE e BDO RI (fila prioritária e NF individual; `NotaFiscalBdo.prioritario`, migrações core 0012 e escolas 0053). Versão 1.11.0 |
 | 2026-12-11 | FEAT-061: prioridade na fila do RPA EACE (fila RI/MIP e processo individual, só Administrador). Junto: a entrada do INEP no MIP quando o RI conclui passa a ir para o histórico do RI. Versão 1.10.0 |
 | 2026-12-11 | FEAT-060: somar o faturamento complementar ao Lado 2 (IXC) pela tela do MIP, manual por INEP, com prévia contra a planilha do MIP e opção de desfazer. Versão 1.9.0 |
 | 2026-12-09 | FEAT-059: histórico das Planilhas EACE importadas (nada é apagado; última enviada em uso; download e ligação com a linha do tempo do RI). Versão 1.8.0 |

@@ -1526,7 +1526,7 @@ def fila_rpa_eace_view(request):
     paginator = Paginator(qs, 10)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    from .fila_rpa_eace import MIP, RI, posicoes_na_fila
+    from .fila_rpa_eace import BDO, MIP, RI, posicoes_na_fila
 
     posicoes = posicoes_na_fila()
     for log in page_obj:
@@ -1548,6 +1548,8 @@ def fila_rpa_eace_view(request):
     page_bdo = Paginator(notas_para_fila(status_filtro, data_processamento_filtro), 10).get_page(request.GET.get("page_bdo"))
     for nota in page_bdo:
         nota.motivo_erro_legivel = mensagem_motivo_bdo(nota.motivo_erro) if nota.motivo_erro else ""
+        # FEAT-061: só a NF do BDO com prioridade tem posição na fila do RI/MIP.
+        nota.posicao_na_fila = posicoes.get((BDO, nota.pk)) if nota.situacao == NotaFiscalBdo.NA_FILA else None
 
     return render(
         request,
@@ -1616,15 +1618,18 @@ def fila_rpa_eace_priorizar_view(request, tipo, pk):
     """FEAT-061: marca/desmarca um processo "Na fila" como prioritário
     (passa na frente de tudo, inclusive da fila prioritária). Só o
     Administrador; quem já está "Processando" não é interrompido."""
-    from .fila_rpa_eace import MIP, RI
+    from apps.escolas.models import NotaFiscalBdo
+
+    from .fila_rpa_eace import BDO, MIP, RI
 
     if not request.user.is_administrador:
         return HttpResponseForbidden("Somente Administrador pode priorizar processos da fila.")
-    modelo = {RI: LogRpaEace, MIP: LogRpaEaceMip}.get(tipo)
+    modelo = {RI: LogRpaEace, MIP: LogRpaEaceMip, BDO: NotaFiscalBdo}.get(tipo)
     if modelo is None:
         raise Http404
     log = get_object_or_404(modelo, pk=pk)
-    if log.resultado != modelo.NA_FILA:
+    situacao = log.situacao if tipo == BDO else log.resultado
+    if situacao != modelo.NA_FILA:
         messages.error(request, 'Só dá para priorizar um processo que está "Na fila".')
         return redirect("fila_rpa_eace")
     priorizar = request.POST.get("prioritario") == "1"
