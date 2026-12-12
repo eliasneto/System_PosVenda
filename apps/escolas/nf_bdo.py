@@ -455,18 +455,26 @@ def executar_envio_nf_bdo(nota_pk):
         status_portal = resultado.status_portal or ""
         if resultado.sucesso:
             situacao = NotaFiscalBdo.ANEXADA
+        elif resultado.motivo == "documento_ja_enviado" and status_portal:
+            # Pedido do usuário (2026-12-11): o card fora de "Pendente" (Aguardando aprovação, Aprovado, NF anexada) já
+            # recebeu a NF - é informação, não erro (como a "Atenção" do RI e do MIP).
+            situacao, motivo = NotaFiscalBdo.JA_NO_PORTAL, "documento_ja_enviado"
         else:
             motivo = resultado.motivo or "erro_inesperado"
     with transaction.atomic():
         nota.situacao, nota.motivo_erro, nota.status_portal = situacao, motivo[:60], status_portal[:60]
         nota.finalizado_em = timezone.now()
-        nota.progresso_pct = 100 if situacao == NotaFiscalBdo.ANEXADA else nota.progresso_pct
+        enviada = situacao in (NotaFiscalBdo.ANEXADA, NotaFiscalBdo.JA_NO_PORTAL)
+        nota.progresso_pct = 100 if enviada else nota.progresso_pct
         nota.save(update_fields=["situacao", "motivo_erro", "status_portal", "finalizado_em", "progresso_pct"])
+        municipio = nota.municipio_bdo
         if situacao == NotaFiscalBdo.ANEXADA:  # baixa do município: o card recebeu a NF
-            municipio = nota.municipio_bdo
             municipio.arquivo_nf_eace = nota.nome_arquivo[:255]
             municipio.status_eace = status_portal or "NF anexada"
             municipio.save(update_fields=["arquivo_nf_eace", "status_eace"])
+        elif situacao == NotaFiscalBdo.JA_NO_PORTAL:  # o card já tinha a NF: só o status lido no portal
+            municipio.status_eace = status_portal
+            municipio.save(update_fields=["status_eace"])
     logger.info("NF do BDO #%s (Boletim %s, %s): %s %s", nota.pk, nota.boletim.numero, nota.municipio_bdo,
                 situacao, motivo)
     return nota
@@ -495,12 +503,14 @@ def notas_para_fila(status_filtro, data_processamento=None):
 
     por_status = {
         "andamento": (NotaFiscalBdo.NA_FILA, NotaFiscalBdo.PROCESSANDO),
-        "todos": (NotaFiscalBdo.NA_FILA, NotaFiscalBdo.PROCESSANDO, NotaFiscalBdo.ANEXADA, NotaFiscalBdo.ERRO),
+        "todos": (NotaFiscalBdo.NA_FILA, NotaFiscalBdo.PROCESSANDO, NotaFiscalBdo.ANEXADA, NotaFiscalBdo.ERRO,
+                  NotaFiscalBdo.JA_NO_PORTAL),
         "na_fila": (NotaFiscalBdo.NA_FILA,), "processando": (NotaFiscalBdo.PROCESSANDO,),
-        "sucesso": (NotaFiscalBdo.ANEXADA,), "erro": (NotaFiscalBdo.ERRO,), "atencao": (),
+        "sucesso": (NotaFiscalBdo.ANEXADA,), "erro": (NotaFiscalBdo.ERRO,), "atencao": (NotaFiscalBdo.JA_NO_PORTAL,),
     }
-    notas = NotaFiscalBdo.objects.filter(situacao__in=por_status.get(status_filtro, por_status["andamento"])).select_related(
-        "boletim", "municipio_bdo")
+    # "Card já com NF no portal" só entra na fila quando o robô viu (finalizado); a ligada na leitura do .zip nunca foi
+    notas = NotaFiscalBdo.objects.filter(situacao__in=por_status.get(status_filtro, por_status["andamento"])).exclude(
+        situacao=NotaFiscalBdo.JA_NO_PORTAL, finalizado_em__isnull=True).select_related("boletim", "municipio_bdo")
     if data_processamento:
         notas = notas.annotate(data_efetiva=Coalesce("finalizado_em", "enfileirado_em", "criado_em")).filter(
             data_efetiva__date=data_processamento)

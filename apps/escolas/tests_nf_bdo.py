@@ -278,6 +278,33 @@ class NfBdoNaFilaETvTests(TestCase):
         self.assertIn("etq-bdo", pagina)
         self.assertIn('<option value="BDO">BDO</option>', pagina)
 
+    def test_card_ja_com_nf_no_portal_e_informacao_e_nao_erro(self):
+        # Pedido do usuário (2026-12-11): card fora de "Pendente" no portal já recebeu a NF
+        from apps.ri.views_fila_tv import contexto_fila_tv
+
+        def robo(**kwargs):
+            return SimpleNamespace(sucesso=False, motivo="documento_ja_enviado", status_portal="Aguardando aprovação")
+
+        with patch("apps.integracoes.eace.rpa_bdo.anexar_pdf_bdo", robo):
+            nota = nf_bdo.processar_proximo_envio_nf_bdo()
+        nota.refresh_from_db()
+        self.assertEqual((nota.situacao, nota.status_portal), (NotaFiscalBdo.JA_NO_PORTAL, "Aguardando aprovação"))
+        self.assertEqual(nota.municipio_bdo.status_eace, "Aguardando aprovação")
+        contexto = contexto_fila_tv()
+        self.assertEqual((contexto["erro_hoje"], contexto["atencao_hoje"]), (0, 1))
+        self.assertEqual(contexto["ultimos"][0]["log"].resultado, "atencao")
+        self.client.force_login(User.objects.create_user("fila-bdo2", password="x", perfil=User.PERFIL_ANALISTA))
+        self.assertContains(self.client.get(reverse("fila_rpa_eace"), {"status": "atencao"}), "Já no portal")
+        self.assertEqual(nf_bdo.resumo_notas_boletim(self.boletim)["erros"], 0)
+        # sem o status lido no portal continua erro (o robô pode não ter lido o card)
+        nota.situacao = NotaFiscalBdo.NA_FILA
+        nota.save()
+        with patch("apps.integracoes.eace.rpa_bdo.anexar_pdf_bdo",
+                   lambda **k: SimpleNamespace(sucesso=False, motivo="documento_ja_enviado", status_portal="")):
+            nf_bdo.processar_proximo_envio_nf_bdo()
+        nota.refresh_from_db()
+        self.assertEqual(nota.situacao, NotaFiscalBdo.ERRO)
+
     def test_planilha_da_tv_traz_o_bdo_e_filtra_por_processo(self):
         # Pedido do usuário (2026-11-16): "hoje eu não consigo baixar os dados de BDO"
         import io

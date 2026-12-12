@@ -382,6 +382,8 @@ lista inteira de logs.
                         {% if nota.prioritario %}<span class="block mt-1 text-[10px] font-black uppercase text-pv-yellow bg-pv-black px-2 py-0.5 rounded-md w-max">★ Prioritário</span>{% endif %}
                         {% elif nota.situacao == 'anexada' %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-green-600 text-green-700 dark:text-green-400 dark:border-green-500 whitespace-nowrap">✓ Processado</span>
+                        {% elif nota.situacao == 'ja_no_portal' %}
+                        <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-amber-500 text-amber-700 dark:text-amber-400 dark:border-amber-500 whitespace-nowrap">ⓘ Já no portal</span>
                         {% else %}
                         <span class="text-[11px] font-black uppercase px-3 py-1 rounded-full border-2 border-red-600 text-red-700 dark:text-red-400 dark:border-red-500 whitespace-nowrap">✗ Erro</span>
                         {% endif %}
@@ -402,6 +404,7 @@ lista inteira de logs.
                         </div>
                         {% elif nota.situacao == 'na_fila' %}{% if nota.posicao_na_fila == 1 %}Próxima a ser processada{% elif nota.posicao_na_fila %}Posição {{ nota.posicao_na_fila }} na fila{% else %}Aguardando a vez (depois de RI e MIP){% endif %}
                         {% elif nota.situacao == 'anexada' %}Anexada no card do município{% if nota.status_portal %} ({{ nota.status_portal }}){% endif %}
+                        {% elif nota.situacao == 'ja_no_portal' %}O card do município já estava "{{ nota.status_portal|default:"com NF" }}" no portal: nada a fazer.
                         {% else %}<span class="text-red-500 dark:text-red-400">{{ nota.motivo_erro_legivel|default:"—" }}</span>{% endif %}
                     </td>
                     <td class="px-4 py-2 text-[11px] text-gray-600 dark:text-gray-400 font-bold whitespace-nowrap">

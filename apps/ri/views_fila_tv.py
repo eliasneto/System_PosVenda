@@ -67,7 +67,8 @@ def _item_mip(log: LogRpaEaceMip) -> dict:
 
 # NF do BDO (2026-11-13) no mesmo formato dos logs do RI/MIP que o painel usa
 _RESULTADO_BDO = {NotaFiscalBdo.NA_FILA: "na_fila", NotaFiscalBdo.PROCESSANDO: "processando",
-                  NotaFiscalBdo.ANEXADA: "sucesso", NotaFiscalBdo.ERRO: "erro"}
+                  NotaFiscalBdo.ANEXADA: "sucesso", NotaFiscalBdo.ERRO: "erro",
+                  NotaFiscalBdo.JA_NO_PORTAL: "atencao"}  # 2026-12-11: card já com NF é informação
 
 
 def _item_bdo(nota: NotaFiscalBdo) -> dict:
@@ -263,6 +264,7 @@ def contexto_fila_tv(agora=None, tecnico=False) -> dict:
     atencao_hoje = contar(
         LogRpaEace.objects.filter(resultado=LogRpaEace.ATENCAO, executado_em__gte=inicio_do_dia),
         LogRpaEaceMip.objects.filter(resultado=LogRpaEaceMip.ATENCAO, executado_em__gte=inicio_do_dia),
+        NotaFiscalBdo.objects.filter(situacao=NotaFiscalBdo.JA_NO_PORTAL, finalizado_em__gte=inicio_do_dia),
     )
     erro_hoje = contar(
         LogRpaEace.objects.filter(resultado=LogRpaEace.ERRO, executado_em__gte=inicio_do_dia),
@@ -281,12 +283,14 @@ def contexto_fila_tv(agora=None, tecnico=False) -> dict:
     tentativas_hora = contar(
         LogRpaEace.objects.filter(executado_em__gte=uma_hora).exclude(resultado=LogRpaEace.PROCESSANDO),
         LogRpaEaceMip.objects.filter(executado_em__gte=uma_hora).exclude(resultado=LogRpaEaceMip.PROCESSANDO),
-        NotaFiscalBdo.objects.filter(finalizado_em__gte=uma_hora, situacao__in=(NotaFiscalBdo.ANEXADA, NotaFiscalBdo.ERRO)),
+        NotaFiscalBdo.objects.filter(finalizado_em__gte=uma_hora, situacao__in=(
+            NotaFiscalBdo.ANEXADA, NotaFiscalBdo.ERRO, NotaFiscalBdo.JA_NO_PORTAL)),
     )
     sucesso_hora = contar(
         LogRpaEace.objects.filter(executado_em__gte=uma_hora, resultado__in=LogRpaEace.RESULTADOS_ENVIADOS),
         LogRpaEaceMip.objects.filter(executado_em__gte=uma_hora, resultado__in=(LogRpaEaceMip.SUCESSO, LogRpaEaceMip.ATENCAO)),
-        NotaFiscalBdo.objects.filter(finalizado_em__gte=uma_hora, situacao=NotaFiscalBdo.ANEXADA),
+        NotaFiscalBdo.objects.filter(finalizado_em__gte=uma_hora, situacao__in=(
+            NotaFiscalBdo.ANEXADA, NotaFiscalBdo.JA_NO_PORTAL)),
     )
 
     # Previsão de quando a fila zera (pedido do usuário, 2026-11-11): no
@@ -304,7 +308,8 @@ def contexto_fila_tv(agora=None, tecnico=False) -> dict:
             executado_em__gte=janela,
             resultado__in=(LogRpaEaceMip.SUCESSO, LogRpaEaceMip.ATENCAO, LogRpaEaceMip.ERRO),
         ),
-        NotaFiscalBdo.objects.filter(finalizado_em__gte=janela, situacao__in=(NotaFiscalBdo.ANEXADA, NotaFiscalBdo.ERRO)),
+        NotaFiscalBdo.objects.filter(finalizado_em__gte=janela, situacao__in=(
+            NotaFiscalBdo.ANEXADA, NotaFiscalBdo.ERRO, NotaFiscalBdo.JA_NO_PORTAL)),
     ) * 60 // JANELA_RITMO_MINUTOS
     total_na_fila = contar(
         LogRpaEace.objects.filter(resultado=LogRpaEace.NA_FILA),
