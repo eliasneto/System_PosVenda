@@ -183,6 +183,14 @@ class Ri(models.Model):
             and self.escola.status_mip == Escola.FATURAMENTO_CONCLUIDO
         )
 
+    @property
+    def cfop_sugerido(self):
+        """CFOP que a lista da planilha de faturamento já traz marcado (pelo
+        estado da escola) — ver `services.cfop_sugerido_para_ri`."""
+        from .services import cfop_sugerido_para_ri
+
+        return cfop_sugerido_para_ri(self)
+
     @classmethod
     def q_faturamento_encerrado(cls, prefixo=""):
         """Mesmo critério de `faturamento_encerrado` para querysets —

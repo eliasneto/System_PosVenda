@@ -2596,6 +2596,8 @@ class RiEnvioFinanceiroTests(TestCase):
             "cc": self.cc_padrao,
             "assunto": f"Faturamento EACE — INEP {self.escola.inep}",
             "mensagem": "",
+            # CFOP é obrigatório desde 2026-12-15 (lista abre pelo estado)
+            "cfop": "5117",
             "next": reverse("grid_inep"),
         }
         dados.update(campos)
@@ -2744,7 +2746,7 @@ class RiEnvioFinanceiroTests(TestCase):
         seria anexada, sem enviar e-mail nem mudar o status do RI."""
         self.client.force_login(self.user)
         resp = self.client.get(
-            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk})
+            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk}), {"cfop": "5117"}
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -2774,7 +2776,7 @@ class RiEnvioFinanceiroTests(TestCase):
         )
         self.client.force_login(self.user)
         resp = self.client.get(
-            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk})
+            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk}), {"cfop": "5117"}
         )
         self.assertEqual(resp.status_code, 200)
         workbook = openpyxl.load_workbook(BytesIO(resp.content))
@@ -2784,7 +2786,7 @@ class RiEnvioFinanceiroTests(TestCase):
         ri_vazio = Ri.objects.create(escola=self.escola, status=Ri.ENVIO_EMAIL_FATURAMENTO)
         self.client.force_login(self.user)
         resp = self.client.get(
-            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": ri_vazio.pk}), follow=True
+            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": ri_vazio.pk}), {"cfop": "5117"}, follow=True
         )
         self.assertContains(resp, "nenhum item lançado")
 
@@ -2793,7 +2795,7 @@ class RiEnvioFinanceiroTests(TestCase):
         planilha foi gerada — é a data de geração + 30 dias corridos."""
         self.client.force_login(self.user)
         resp = self.client.get(
-            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk})
+            reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk}), {"cfop": "5117"}
         )
         workbook = openpyxl.load_workbook(BytesIO(resp.content))
         aba = workbook[next(n for n in workbook.sheetnames if n.strip() == "NF KIT")]
@@ -2812,13 +2814,21 @@ class RiEnvioFinanceiroTests(TestCase):
         workbook = openpyxl.load_workbook(BytesIO(conteudo))
         return {(aba["C10"].value, aba["D16"].value) for aba in workbook.worksheets}
 
-    def test_enviar_email_sem_escolher_cfop_mantem_5117(self):
-        """Pedido do usuário (2026-11-09): a lista do CFOP abre no 5117 —
-        sem o campo no POST (tela antiga) também fica o 5117."""
+    def test_enviar_email_com_cfop_5117_grava_no_destinatario_e_no_local_de_entrega(self):
         self._enviar_email()
         _, conteudo_anexo, _ = mail.outbox[0].attachments[0]
         self.assertEqual(self._cfops_do_anexo(conteudo_anexo), {(5117, 5117)})
         self.assertIn("(CFOP 5117)", RiHistorico.objects.get(ri=self.ri, tipo=RiHistorico.EMAIL).mensagem)
+
+    def test_enviar_email_sem_cfop_bloqueia(self):
+        """Pedido do usuário (2026-12-15): sem CFOP (estado sem regra e o
+        usuário não escolheu) nada é enviado."""
+        resp = self._enviar_email(cfop="")
+        self.assertEqual(len(mail.outbox), 0)
+        self.ri.refresh_from_db()
+        self.assertEqual(self.ri.status, Ri.ENVIO_EMAIL_FATURAMENTO)
+        mensagens = [str(m) for m in get_messages(resp.wsgi_request)]
+        self.assertIn("Selecione o CFOP da planilha antes de baixar ou enviar.", mensagens)
 
     def test_enviar_email_com_cfop_novo_grava_5102_004_no_destinatario_e_no_local_de_entrega(self):
         self._enviar_email(cfop="5102-004")
@@ -2826,8 +2836,14 @@ class RiEnvioFinanceiroTests(TestCase):
         self.assertEqual(self._cfops_do_anexo(conteudo_anexo), {("5102-004", "5102-004")})
         self.assertIn("(CFOP 5102-004)", RiHistorico.objects.get(ri=self.ri, tipo=RiHistorico.EMAIL).mensagem)
 
+    def test_enviar_email_com_cfop_6108_grava_no_destinatario_e_no_local_de_entrega(self):
+        self._enviar_email(cfop="6108-004")
+        _, conteudo_anexo, _ = mail.outbox[0].attachments[0]
+        self.assertEqual(self._cfops_do_anexo(conteudo_anexo), {("6108-004", "6108-004")})
+        self.assertIn("(CFOP 6108-004)", RiHistorico.objects.get(ri=self.ri, tipo=RiHistorico.EMAIL).mensagem)
+
     def test_enviar_email_bloqueado_com_cfop_fora_da_lista(self):
-        self._enviar_email(cfop="5102")  # so 5117 ou 5102-004
+        self._enviar_email(cfop="5102")
         self.assertEqual(len(mail.outbox), 0)
         self.ri.refresh_from_db()
         self.assertEqual(self.ri.status, Ri.ENVIO_EMAIL_FATURAMENTO)
@@ -2835,22 +2851,58 @@ class RiEnvioFinanceiroTests(TestCase):
     def test_baixar_planilha_usa_o_cfop_escolhido_na_janela(self):
         self.client.force_login(self.user)
         url = reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk})
-        self.assertEqual(self._cfops_do_anexo(self.client.get(url).content), {(5117, 5117)})
-        self.assertEqual(self._cfops_do_anexo(self.client.get(url, {"cfop": "5102-004"}).content),
-                         {("5102-004", "5102-004")})
+        self.assertEqual(self._cfops_do_anexo(self.client.get(url, {"cfop": "5117"}).content), {(5117, 5117)})
+        self.assertEqual(self._cfops_do_anexo(self.client.get(url, {"cfop": "6108-007"}).content),
+                         {("6108-007", "6108-007")})
 
-    def test_janela_de_envio_tem_a_lista_do_cfop_com_5117_marcado(self):
+    def test_baixar_planilha_sem_cfop_bloqueia(self):
+        self.client.force_login(self.user)
+        url = reverse("ri_baixar_planilha_financeiro", kwargs={"pk": self.ri.pk})
+        resp = self.client.get(url, follow=True)
+        self.assertContains(resp, "Selecione o CFOP da planilha antes de baixar ou enviar.")
+
+    def _html_janela_envio(self):
         from django.template.loader import render_to_string
 
         from .services import CFOPS_PLANILHA_FATURAMENTO
 
-        html = render_to_string("ri/_modal_enviar_email.html", {
-            "ri": self.ri, "escola": self.escola, "next_url": "/", "assunto_sugerido": "",
+        return render_to_string("ri/_modal_enviar_email.html", {
+            "ri": self.ri, "escola": self.ri.escola, "next_url": "/", "assunto_sugerido": "",
             "cfops_planilha_faturamento": CFOPS_PLANILHA_FATURAMENTO,
         })
-        self.assertIn('name="cfop"', html)
-        self.assertIn('<option value="5117" selected>5117 – antigo (entrega futura)</option>', html)
-        self.assertIn('<option value="5102-004">5102-004 – novo (venda)</option>', html)
+
+    def test_janela_de_envio_abre_no_cfop_do_estado_da_escola(self):
+        """Pedido do usuário (2026-12-15): a lista abre no CFOP do estado
+        da escola e traz todos os CFOP para o usuário trocar."""
+        for uf, cfop in (("TO", "6108-002"), ("RS", "6108-003"), ("SC", "6108-003"), ("PR", "6108-004"),
+                         ("GO", "6108-005"), ("MT", "6108-006"), ("MS", "6108-006"), ("DF", "6108-007")):
+            with self.subTest(uf=uf):
+                self.escola.estado = uf
+                self.escola.save(update_fields=["estado"])
+                self.ri.refresh_from_db()
+                html = self._html_janela_envio()
+                self.assertIn(f'<option value="{cfop}" selected>', html)
+                self.assertNotIn('<option value="" selected>', html)
+                self.assertIn('<option value="5117">', html)
+                self.assertIn('<option value="5102-004">', html)
+
+    def test_janela_de_envio_em_branco_e_obrigatoria_para_estado_sem_regra(self):
+        self.escola.estado = "CE"
+        self.escola.save(update_fields=["estado"])
+        self.ri.refresh_from_db()
+        html = self._html_janela_envio()
+        self.assertIn('<option value="" selected>Selecione o CFOP</option>', html)
+        self.assertIn('name="cfop" data-cfop-planilha required', html)
+        self.assertNotIn('" selected>6108', html)
+
+    def test_cfop_sugerido_usa_estado_do_lado_ixc_quando_a_escola_nao_tem(self):
+        self.escola.estado = ""
+        self.escola.save(update_fields=["estado"])
+        self.ri.refresh_from_db()
+        self.ri.estado_ixc = "df"
+        self.assertEqual(self.ri.cfop_sugerido, "6108-007")
+        self.ri.estado_ixc = ""
+        self.assertEqual(self.ri.cfop_sugerido, "")
 
 
 class GerarPlanilhaFaturamentoTests(TestCase):

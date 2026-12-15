@@ -154,9 +154,8 @@ O botão só aparece quando o RI está em **Envio de Email para faturamento**.
 
 1. Clique em **Compor e-mail** (ou **Enviar e-mail**). Abre a janela **Enviar e-mail — INEP ...**.
 2. Confira **Para**, **Cc** e **Assunto** (já vêm preenchidos). O campo **De** é automático.
-3. Em **CFOP da planilha**, escolha:
-   - **5117 – antigo (entrega futura)** (padrão), ou
-   - **5102-004 – novo (venda)**.
+3. Confira o **CFOP da planilha**. Ele já vem escolhido pelo estado da escola (veja a tabela em "Qual CFOP vem marcado para cada estado"). Se precisar, troque por outro da lista: **5117 – antigo (entrega futura)**, **5102-004 – novo (venda)** ou um dos **6108**.
+   Se o estado da escola não tiver CFOP definido, a lista vem em **Selecione o CFOP** e você precisa escolher um antes de baixar ou enviar.
    O CFOP escolhido vai no CFOP do destinatário e do local de entrega de todas as abas da planilha.
 4. Para conferir antes, clique em **Baixar planilha** (baixa a planilha com o CFOP escolhido, sem enviar nada).
 5. Se quiser, anexe mais um arquivo em **Anexo** (opcional; a planilha de faturamento já vai anexada automaticamente) e escreva uma **Mensagem**.
@@ -169,6 +168,20 @@ Regras:
 - O assunto sempre leva um código de rastreio do INEP; mesmo que você o apague, o sistema coloca de volta. É por ele que a resposta do financeiro volta para o RI certo.
 - O vencimento na planilha é a data de geração + 30 dias.
 - O envio fica registrado no **Histórico de comunicação** com o CFOP usado.
+- Sem CFOP escolhido, nada é baixado nem enviado e aparece **"Selecione o CFOP da planilha antes de baixar ou enviar."**
+
+## Qual CFOP vem marcado para cada estado
+
+Na janela de envio ao financeiro e no faturamento complementar, o **CFOP da planilha** já vem marcado conforme o estado (UF) da escola:
+
+- **TO** → 6108-002
+- **RS** e **SC** → 6108-003
+- **PR** → 6108-004
+- **GO** → 6108-005
+- **MT** e **MS** → 6108-006
+- **DF** → 6108-007
+
+Você pode trocar o CFOP se for necessário. Para escolas de outros estados (ou sem estado no cadastro), a lista vem em **Selecione o CFOP** e é obrigatório escolher um antes de baixar a planilha ou enviar o e-mail. O estado usado é o do cadastro da escola; se ele estiver vazio, vale o **Estado** preenchido no Lado IXC do RI.
 
 Mensagens comuns:
 
@@ -209,7 +222,7 @@ Quem pode: **Administrador** e **Analista**. Com o INEP em "Processo Concluído"
    - **Valor un. (R$)**: ao escolher o KIT/produto, vem o valor da tabela de preços. Pode ser alterado (precisa ser maior que zero); o subtotal da linha e o total embaixo usam o valor digitado.
 
    Use **Adicionar item** para mais linhas e o **x** para tirar uma linha.
-4. Escolha o **CFOP da planilha** (**5117 – antigo (entrega futura)** ou **5102-004 – novo (venda)**) e, se quiser, escreva **Observações**.
+4. Confira o **CFOP da planilha**: ele já vem pelo estado da escola (ou com o CFOP que ficou salvo no rascunho) e pode ser trocado. Se vier em **Selecione o CFOP**, escolha um — é obrigatório. Se quiser, escreva **Observações**.
 5. Para conferir antes, clique em **Baixar planilha**. A planilha se chama "FATURAMENTO MATERIAS EACE - COMPLEMENTAR C... - INEP - escola". Nada é enviado; o complementar fica guardado como rascunho com o mesmo número.
 6. Clique em **Enviar ao financeiro**. Na tela **Confirmar envio do complementar C...**, confira **Para**, **Cc** e **Assunto** e clique em **Confirmar envio** (ou **Voltar** para corrigir).
 7. Aparece **"Faturamento complementar C1 enviado ao financeiro. O status do RI não mudou."**
@@ -752,7 +765,7 @@ Seu acesso aos dados ainda está desligado. Peça a um Administrador para ligar 
 Ele só aparece com o RI em **Envio de Email para faturamento**. Passe o RI por "Em Andamento" e resolva as divergências antes.
 
 **Qual CFOP devo escolher no envio ao financeiro?**
-O sistema oferece **5117 – antigo (entrega futura)** (padrão) e **5102-004 – novo (venda)**. Siga a orientação do financeiro; use **Baixar planilha** para conferir antes de enviar.
+O sistema já marca o CFOP do estado da escola (TO, RS/SC, PR, GO, MT/MS e DF usam os 6108). Para os demais estados a lista vem em branco e você escolhe entre **5117 – antigo (entrega futura)**, **5102-004 – novo (venda)** ou um dos 6108. Na dúvida, siga a orientação do financeiro e use **Baixar planilha** para conferir antes de enviar.
 
 **O e-mail foi enviado com dado errado. Posso editar?**
 Não. Depois de enviado o e-mail não pode ser editado. Registre a correção no **Histórico de comunicação** e combine com o financeiro.

@@ -321,6 +321,37 @@ class PermissaoTests(BaseComplementar):
         self.assertContains(self.client.get(reverse("ri_detail", kwargs={"inep": INEP})),
                             "data-abrir-modal-email=\"modal-complementar-")
 
+    def test_sem_cfop_bloqueia_baixar_e_enviar(self):
+        """Pedido do usuário (2026-12-15): CFOP obrigatório."""
+        for acao in ("baixar", "enviar"):
+            with self.subTest(acao=acao):
+                self.client.force_login(self.analista)
+                resp = self.client.post(
+                    reverse("ri_faturamento_complementar", kwargs={"pk": self.ri.pk}),
+                    self._dados(acao, cfop=""), follow=True,
+                )
+                self.assertContains(resp, "Selecione o CFOP da planilha antes de baixar ou enviar.")
+        self.assertFalse(self.ri.faturamentos_complementares.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def _select_cfop_complementar(self):
+        self.client.force_login(self.analista)
+        html = self.client.get(reverse("ri_detail", kwargs={"inep": INEP})).content.decode()
+        inicio = html.index(f'id="cfop-complementar-{self.ri.pk}"')
+        return html[inicio:html.index("</select>", inicio)]
+
+    def test_lista_abre_no_cfop_do_estado_ou_em_branco(self):
+        self.assertIn('<option value="" selected>Selecione o CFOP</option>', self._select_cfop_complementar())
+        Escola.objects.filter(pk=self.escola.pk).update(estado="GO")
+        self.assertIn('<option value="6108-005" selected>', self._select_cfop_complementar())
+
+    def test_rascunho_mantem_o_cfop_salvo(self):
+        Escola.objects.filter(pk=self.escola.pk).update(estado="GO")
+        self._post(self.analista, "baixar", cfop="5117")
+        select = self._select_cfop_complementar()
+        self.assertIn('<option value="5117" selected>', select)
+        self.assertNotIn('<option value="6108-005" selected>', select)
+
 
 class RespostaTests(BaseComplementar):
 

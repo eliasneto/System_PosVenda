@@ -7,8 +7,8 @@ from django.utils import timezone
 
 from .models import KitPadrao, PlanilhaEace, Ri, RiHistorico, RiItemIxc, RiItemRelatorioEace
 from .services import (
-    CFOP_ANTIGO,
     CFOPS_PLANILHA_FATURAMENTO,
+    MENSAGEM_CFOP_OBRIGATORIO,
     FILTROS_CANCELADAS_NF,
     PROCESSOS_NF,
     detectar_delimitador_planilha_eace,
@@ -453,11 +453,14 @@ class RiEmailFinanceiroForm(forms.Form):
     mensagem = forms.CharField(label="Mensagem", required=False, widget=forms.Textarea)
     anexo_extra = forms.FileField(label="Anexo", required=False)
     # Pedido do usuário (2026-11-09): CFOP da planilha (C10 e D16 de todas
-    # as abas). Sem o campo no POST (tela antiga aberta) fica o 5117.
-    cfop = forms.ChoiceField(label="CFOP", choices=CFOPS_PLANILHA_FATURAMENTO, required=False)
-
-    def clean_cfop(self):
-        return self.cleaned_data.get("cfop") or CFOP_ANTIGO
+    # as abas). Desde 2026-12-15 é obrigatório: a lista abre no CFOP do
+    # estado da escola e, sem regra para o estado, em branco — sem escolha
+    # não envia.
+    cfop = forms.ChoiceField(
+        label="CFOP",
+        choices=CFOPS_PLANILHA_FATURAMENTO,
+        error_messages={"required": MENSAGEM_CFOP_OBRIGATORIO},
+    )
 
     def clean_para(self):
         return _limpar_lista_emails(self.cleaned_data.get("para"), obrigatorio=True)

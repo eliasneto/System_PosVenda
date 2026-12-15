@@ -81,8 +81,8 @@ from .services import (
     cancelar_log_rpa_eace,
     criar_log_rpa_eace_manual,
     marcar_log_rpa_eace_concluido_manualmente,
-    CFOP_ANTIGO,
     CFOPS_PLANILHA_FATURAMENTO,
+    MENSAGEM_CFOP_OBRIGATORIO,
     gerar_planilha_faturamento,
     # FEAT-037: relatório "Administrador > Relatório > Faturamento EACE
     # Materiais" — monta as linhas (RN-082/RN-083) e a versão .xlsx delas.
@@ -1855,8 +1855,9 @@ def ri_baixar_planilha_financeiro_view(request, pk):
             ri,
             data_vencimento=timezone.localdate()
             + timedelta(days=DIAS_VENCIMENTO_PLANILHA_FATURAMENTO),
-            # mesmo CFOP escolhido na janela (o link leva o valor da lista)
-            cfop=request.GET.get("cfop") or CFOP_ANTIGO,
+            # mesmo CFOP escolhido na janela (o link leva o valor da lista);
+            # vazio bloqueia (pedido do usuário, 2026-12-15)
+            cfop=request.GET.get("cfop") or "",
         )
     except PlanilhaFaturamentoError as erro:
         messages.error(request, str(erro))
@@ -1996,9 +1997,12 @@ def ri_faturamento_complementar_view(request, pk):
     if acao not in ("baixar", "enviar"):
         messages.error(request, "Ação inválida.")
         return redirect(next_url)
-    cfop = request.POST.get("cfop") or CFOP_ANTIGO
+    cfop = request.POST.get("cfop") or ""
+    if not cfop:
+        messages.error(request, MENSAGEM_CFOP_OBRIGATORIO)
+        return redirect(next_url)
     if cfop not in dict(CFOPS_PLANILHA_FATURAMENTO):
-        messages.error(request, f"CFOP inválido: {cfop}. Escolha 5117 ou 5102-004.")
+        messages.error(request, f"CFOP inválido: {cfop}. Escolha um CFOP da lista.")
         return redirect(next_url)
     try:
         itens = montar_itens_faturamento_complementar(ri, _linhas_complementar_do_post(request.POST))

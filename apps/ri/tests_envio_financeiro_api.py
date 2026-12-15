@@ -54,7 +54,7 @@ class EnvioFinanceiroApiTests(TestCase):
         return self.client.post(
             reverse("ri_enviar_email_financeiro", kwargs={"pk": self.ri.pk}),
             {"para": "financeiro@speedcsc.com.br", "cc": "", "assunto": f"Faturamento EACE — INEP {INEP}",
-             "mensagem": "", "next": reverse("grid_inep")},
+             "mensagem": "", "cfop": "5117", "next": reverse("grid_inep")},
             follow=True,
         )
 

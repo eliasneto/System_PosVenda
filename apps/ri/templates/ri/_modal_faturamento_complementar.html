@@ -102,9 +102,10 @@ do RI/MIP. Linhas de itens: JS em `ri_detail.html` (`configurarComplementar`).
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="cfop-complementar-{{ ri.pk }}" class="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400">CFOP da planilha</label>
-                            <select id="cfop-complementar-{{ ri.pk }}" name="cfop"
+                            <select id="cfop-complementar-{{ ri.pk }}" name="cfop" required
                                     class="w-full mt-1 px-3 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-bold text-gray-800 dark:text-gray-100 outline-none focus:ring-2 focus:ring-blue-300">
-                                {% for valor, rotulo in cfops_planilha_faturamento %}<option value="{{ valor }}"{% if complementar_rascunho and complementar_rascunho.cfop == valor %} selected{% elif not complementar_rascunho and forloop.first %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                                {# Pedido do usuário (2026-12-15): rascunho mantém o CFOP salvo; senão abre no CFOP do estado da escola, ou em branco (obrigatório escolher). #}
+                                {% with cfop_marcado=complementar_rascunho.cfop|default:ri.cfop_sugerido %}<option value=""{% if not cfop_marcado %} selected{% endif %}>Selecione o CFOP</option>{% for valor, rotulo in cfops_planilha_faturamento %}<option value="{{ valor }}"{% if valor == cfop_marcado %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}{% endwith %}
                             </select>
                         </div>
                         <div>

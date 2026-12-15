@@ -361,7 +361,34 @@ CFOP_NOVO = "5102-004"
 CFOPS_PLANILHA_FATURAMENTO = (
     (CFOP_ANTIGO, "5117 – antigo (entrega futura)"),
     (CFOP_NOVO, "5102-004 – novo (venda)"),
+    ("6108-002", "6108-002 – TO"),
+    ("6108-003", "6108-003 – RS / SC"),
+    ("6108-004", "6108-004 – PR"),
+    ("6108-005", "6108-005 – GO"),
+    ("6108-006", "6108-006 – MT / MS"),
+    ("6108-007", "6108-007 – DF"),
 )
+# Pedido do usuário (2026-12-15): a lista abre no CFOP do estado da escola
+# (o usuário pode trocar). Estado fora desta tabela ou não identificado:
+# lista em branco, e nada é gerado/enviado até o usuário escolher.
+CFOP_POR_UF = {
+    "TO": "6108-002",
+    "RS": "6108-003",
+    "SC": "6108-003",
+    "PR": "6108-004",
+    "GO": "6108-005",
+    "MT": "6108-006",
+    "MS": "6108-006",
+    "DF": "6108-007",
+}
+MENSAGEM_CFOP_OBRIGATORIO = "Selecione o CFOP da planilha antes de baixar ou enviar."
+
+
+def cfop_sugerido_para_ri(ri):
+    """CFOP que já vem marcado na lista: o do estado da escola (cadastro
+    da escola; sem ele, o Estado do Lado IXC). "" quando não há regra."""
+    uf = (ri.escola.estado or ri.estado_ixc or "").strip().upper()
+    return CFOP_POR_UF.get(uf, "")
 
 
 def gerar_planilha_faturamento(ri, data_vencimento, cfop=CFOP_ANTIGO):
@@ -439,8 +466,10 @@ def gerar_planilha_faturamento(ri, data_vencimento, cfop=CFOP_ANTIGO):
 
 
 def _valor_cfop_planilha(cfop):
+    if not cfop:
+        raise PlanilhaFaturamentoError(MENSAGEM_CFOP_OBRIGATORIO)
     if cfop not in dict(CFOPS_PLANILHA_FATURAMENTO):
-        raise PlanilhaFaturamentoError(f"CFOP inválido: {cfop}. Escolha 5117 ou 5102-004.")
+        raise PlanilhaFaturamentoError(f"CFOP inválido: {cfop}. Escolha um CFOP da lista.")
     # 5117 continua número, como no modelo; "5102-004" vai como texto
     return int(cfop) if cfop.isdigit() else cfop
 

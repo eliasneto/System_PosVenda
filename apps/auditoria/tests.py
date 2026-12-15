@@ -194,6 +194,7 @@ class EnvioEmailAuditoriaTests(TestCase):
                 "cc": "",
                 "assunto": f"Faturamento EACE — INEP {self.escola.inep}",
                 "mensagem": "",
+                "cfop": "5117",
                 "next": reverse("grid_inep"),
             },
         )
