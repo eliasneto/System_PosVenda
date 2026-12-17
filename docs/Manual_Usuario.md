@@ -154,7 +154,7 @@ O botão só aparece quando o RI está em **Envio de Email para faturamento**.
 
 1. Clique em **Compor e-mail** (ou **Enviar e-mail**). Abre a janela **Enviar e-mail — INEP ...**.
 2. Confira **Para**, **Cc** e **Assunto** (já vêm preenchidos). O campo **De** é automático.
-3. Confira o **CFOP da planilha**. Ele já vem escolhido pelo estado da escola (veja a tabela em "Qual CFOP vem marcado para cada estado"). Se precisar, troque por outro da lista: **5117 – antigo (entrega futura)**, **5102-004 – novo (venda)** ou um dos **6108**.
+3. Confira o **CFOP da planilha**. Ele já vem escolhido pelo estado da escola (veja a tabela em "Qual CFOP vem marcado para cada estado"). Se precisar, troque por outro da lista: **5117 – antigo (entrega futura)**, **5102-004 – novo (venda)**, **5405 – SP** ou um dos **6108**.
    Se o estado da escola não tiver CFOP definido, a lista vem em **Selecione o CFOP** e você precisa escolher um antes de baixar ou enviar.
    O CFOP escolhido vai no CFOP do destinatário e do local de entrega de todas as abas da planilha.
 4. Para conferir antes, clique em **Baixar planilha** (baixa a planilha com o CFOP escolhido, sem enviar nada).
@@ -174,6 +174,7 @@ Regras:
 
 Na janela de envio ao financeiro e no faturamento complementar, o **CFOP da planilha** já vem marcado conforme o estado (UF) da escola:
 
+- **SP** → 5405
 - **TO** → 6108-002
 - **RS** e **SC** → 6108-003
 - **PR** → 6108-004
@@ -765,7 +766,7 @@ Seu acesso aos dados ainda está desligado. Peça a um Administrador para ligar 
 Ele só aparece com o RI em **Envio de Email para faturamento**. Passe o RI por "Em Andamento" e resolva as divergências antes.
 
 **Qual CFOP devo escolher no envio ao financeiro?**
-O sistema já marca o CFOP do estado da escola (TO, RS/SC, PR, GO, MT/MS e DF usam os 6108). Para os demais estados a lista vem em branco e você escolhe entre **5117 – antigo (entrega futura)**, **5102-004 – novo (venda)** ou um dos 6108. Na dúvida, siga a orientação do financeiro e use **Baixar planilha** para conferir antes de enviar.
+O sistema já marca o CFOP do estado da escola (SP usa o 5405; TO, RS/SC, PR, GO, MT/MS e DF usam os 6108). Para os demais estados a lista vem em branco e você escolhe entre **5117 – antigo (entrega futura)**, **5102-004 – novo (venda)**, **5405 – SP** ou um dos 6108. Na dúvida, siga a orientação do financeiro e use **Baixar planilha** para conferir antes de enviar.
 
 **O e-mail foi enviado com dado errado. Posso editar?**
 Não. Depois de enviado o e-mail não pode ser editado. Registre a correção no **Histórico de comunicação** e combine com o financeiro.

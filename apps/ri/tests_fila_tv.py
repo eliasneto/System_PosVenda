@@ -41,6 +41,15 @@ class FilaTvTests(TestCase):
         self.assertContains(resp, "hora-servidor")
         self.assertIn("no-cache", resp["Cache-Control"])
 
+    def test_ultimas_execucoes_mostram_data_e_hora(self):
+        """Pedido do usuário (2026-12-16): data + hora (d/m H:i), igual à TV do financeiro."""
+        from django.utils.formats import date_format
+
+        log = LogRpaEace.objects.filter(resultado=LogRpaEace.SUCESSO).get()
+        esperado = date_format(timezone.localtime(log.executado_em), "d/m H:i")
+        resp = self.client.get(reverse("fila_tv_conteudo", args=[TOKEN]))
+        self.assertContains(resp, f"<td>{esperado}</td>")
+
     def test_codigo_errado_404(self):
         self.assertEqual(self.client.get(reverse("fila_tv", args=["errado"])).status_code, 404)
         self.assertEqual(self.client.get(reverse("fila_tv_conteudo", args=["errado"])).status_code, 404)

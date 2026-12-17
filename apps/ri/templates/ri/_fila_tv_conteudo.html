@@ -106,7 +106,8 @@
     <table>
       {% for item in ultimos %}
       <tr>
-        <td>{{ item.log.executado_em|date:"H:i" }}</td>
+        {# Pedido do usuário (2026-12-16): data + hora, igual ao painel da TV do modulo-financeiro. #}
+        <td>{{ item.log.executado_em|date:"d/m H:i" }}</td>
         <td><span class="etiqueta {% if item.tipo == 'RI' %}etq-ri{% elif item.tipo == 'BDO' %}etq-bdo{% else %}etq-mip{% endif %}">{{ item.tipo }}</span></td>
         <td><b>{{ item.inep }}</b></td>
         <td>

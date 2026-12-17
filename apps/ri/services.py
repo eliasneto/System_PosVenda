@@ -361,6 +361,8 @@ CFOP_NOVO = "5102-004"
 CFOPS_PLANILHA_FATURAMENTO = (
     (CFOP_ANTIGO, "5117 – antigo (entrega futura)"),
     (CFOP_NOVO, "5102-004 – novo (venda)"),
+    # Pedido do usuário (2026-12-16): 5405 é o CFOP de SP — faltou na lista de 2026-12-15.
+    ("5405", "5405 – SP"),
     ("6108-002", "6108-002 – TO"),
     ("6108-003", "6108-003 – RS / SC"),
     ("6108-004", "6108-004 – PR"),
@@ -372,6 +374,7 @@ CFOPS_PLANILHA_FATURAMENTO = (
 # (o usuário pode trocar). Estado fora desta tabela ou não identificado:
 # lista em branco, e nada é gerado/enviado até o usuário escolher.
 CFOP_POR_UF = {
+    "SP": "5405",
     "TO": "6108-002",
     "RS": "6108-003",
     "SC": "6108-003",

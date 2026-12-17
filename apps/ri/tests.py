@@ -2874,7 +2874,7 @@ class RiEnvioFinanceiroTests(TestCase):
     def test_janela_de_envio_abre_no_cfop_do_estado_da_escola(self):
         """Pedido do usuário (2026-12-15): a lista abre no CFOP do estado
         da escola e traz todos os CFOP para o usuário trocar."""
-        for uf, cfop in (("TO", "6108-002"), ("RS", "6108-003"), ("SC", "6108-003"), ("PR", "6108-004"),
+        for uf, cfop in (("SP", "5405"), ("TO", "6108-002"), ("RS", "6108-003"), ("SC", "6108-003"), ("PR", "6108-004"),
                          ("GO", "6108-005"), ("MT", "6108-006"), ("MS", "6108-006"), ("DF", "6108-007")):
             with self.subTest(uf=uf):
                 self.escola.estado = uf
