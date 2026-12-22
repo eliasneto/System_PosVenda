@@ -631,6 +631,17 @@ def grid_inep_view(request):
     # Grid (RN-010, mesmo cruzamento de `ri_detail_view`).
     catalogo_kits = list(KitPadrao.objects.all())
 
+    # Pedido do usuário (2026-12-22): o complementar de RI é RI — respondido
+    # pelo financeiro e com NF ainda não enviada ao portal (log do robô
+    # fora de Sucesso/Atenção/Cancelado), ele entra no card/filtro
+    # "Resposta Financeiro" igual ao RI normal, mesmo com o status do RI
+    # sem mudar (o complementar nunca muda o status do RI). 1 consulta só.
+    ris_complementar_resposta_financeiro = set(
+        LogRpaEace.objects.filter(faturamento_complementar__status=FaturamentoComplementar.RESPONDIDO)
+        .exclude(resultado__in=LogRpaEace.RESULTADOS_IGNORADOS_NO_AVANCO)
+        .values_list("ri_id", flat=True)
+    )
+
     hoje = timezone.localdate()
     linhas = []
     total_divergencia = 0
@@ -647,7 +658,11 @@ def grid_inep_view(request):
         # mesma lógica do total de divergência, contado antes do filtro de
         # Status do RI para o card continuar visível mesmo filtrando por
         # outro status.
-        if ri_atual and ri_atual.status == Ri.AGUARDANDO_ANEXO_PORTAL_EACE:
+        complementar_resposta_financeiro = bool(ri_atual) and ri_atual.pk in ris_complementar_resposta_financeiro
+        em_resposta_financeiro = bool(ri_atual) and (
+            ri_atual.status == Ri.AGUARDANDO_ANEXO_PORTAL_EACE or complementar_resposta_financeiro
+        )
+        if em_resposta_financeiro:
             total_resposta_financeiro += 1
 
         if status_ri_filtro.startswith(PREFIXO_FILTRO_STATUS_MIP):
@@ -658,6 +673,9 @@ def grid_inep_view(request):
                 escola.status_mip == status_ri_filtro[len(PREFIXO_FILTRO_STATUS_MIP):]
                 and escola.status_mip_refletido_no_ri
             ):
+                continue
+        elif status_ri_filtro == Ri.AGUARDANDO_ANEXO_PORTAL_EACE:
+            if not em_resposta_financeiro:
                 continue
         elif status_ri_filtro and (not ri_atual or ri_atual.status != status_ri_filtro):
             continue
@@ -694,6 +712,7 @@ def grid_inep_view(request):
             "escola": escola,
             "ri": ri_atual,
             "divergencia_aberta": divergencia_aberta,
+            "complementar_resposta_financeiro": complementar_resposta_financeiro,
             "kit_declarado_referencia": kit_declarado_referencia,
             "data_resposta_financeiro": data_resposta_financeiro,
             # RN-051/RN-066: mesma lista filtrada por RI já usada na tela de

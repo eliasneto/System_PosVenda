@@ -218,6 +218,47 @@ class GridInepViewTests(TestCase):
         self.assertContains(resp_filtrado, self.escola_com_ri.inep)
         self.assertNotContains(resp_filtrado, self.escola_sem_ri.inep)
 
+    def test_card_resposta_financeiro_inclui_complementar_respondido(self):
+        """Pedido do usuário (2026-12-22): complementar de RI é RI. Respondido
+        pelo financeiro com NF ainda não enviada ao portal, entra no card e no
+        filtro "Resposta Financeiro" (o status do RI não muda); sai quando
+        todas as NFs do complementar estão Sucesso/Atenção/Cancelado."""
+        from apps.ri.models import FaturamentoComplementar, LogRpaEace
+
+        self.ri.status = Ri.FATURAMENTO_RI_CONCLUIDO
+        self.ri.save()
+        complementar = FaturamentoComplementar.objects.create(
+            ri=self.ri, numero=1, status=FaturamentoComplementar.RESPONDIDO, itens=[], cfop="5405",
+            codigo_rastreio="RI-20261222-10000002-C1",
+        )
+        log = LogRpaEace.objects.create(
+            ri=self.ri, faturamento_complementar=complementar, resultado=LogRpaEace.PENDENTE
+        )
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("grid_inep"))
+        self.assertEqual(resp.context["total_resposta_financeiro"], 1)
+        resp_filtrado = self.client.get(reverse("grid_inep"), {"status_ri": Ri.AGUARDANDO_ANEXO_PORTAL_EACE})
+        self.assertContains(resp_filtrado, self.escola_com_ri.inep)
+        self.assertContains(resp_filtrado, "Complementar: Resposta Financeiro")
+        self.assertNotContains(resp_filtrado, self.escola_sem_ri.inep)
+        # filtro pelo próprio status do RI continua mostrando o INEP
+        resp_concluido = self.client.get(reverse("grid_inep"), {"status_ri": Ri.FATURAMENTO_RI_CONCLUIDO})
+        self.assertContains(resp_concluido, self.escola_com_ri.inep)
+
+        log.resultado = LogRpaEace.SUCESSO
+        log.save()
+        resp = self.client.get(reverse("grid_inep"), {"status_ri": Ri.AGUARDANDO_ANEXO_PORTAL_EACE})
+        self.assertEqual(resp.context["total_resposta_financeiro"], 0)
+        self.assertNotContains(resp, self.escola_com_ri.inep)
+
+        # complementar ainda não respondido (enviado ao financeiro) não conta
+        complementar.status = FaturamentoComplementar.ENVIADO
+        complementar.save()
+        log.resultado = LogRpaEace.PENDENTE
+        log.save()
+        resp = self.client.get(reverse("grid_inep"))
+        self.assertEqual(resp.context["total_resposta_financeiro"], 0)
+
     def test_card_com_divergencia_vira_filtro(self):
         """Usuário pediu (2026-08-27) que o card "Com divergência" virasse
         filtro, igual ao card "Resposta Financeiro" (RN-016)."""

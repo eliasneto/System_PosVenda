@@ -105,7 +105,7 @@
                     </td>
                     {% if not request.user.is_visualizador %}
                     <td class="px-4 py-2">
-                        {% include "ri/_status_badge_grid.html" with ri=linha.ri escola=linha.escola divergencia_aberta=linha.divergencia_aberta %}
+                        {% include "ri/_status_badge_grid.html" with ri=linha.ri escola=linha.escola divergencia_aberta=linha.divergencia_aberta complementar_resposta_financeiro=linha.complementar_resposta_financeiro %}
                     </td>
                     {% endif %}
                 </tr>
